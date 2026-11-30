@@ -59,7 +59,7 @@ export function createProcessRouter(store) {
         video: filename,
         targetColor,
         threshold,
-        userId: null,
+        userId: req.user?.id ?? null,
         createdAt: new Date().toISOString(),
       });
 
