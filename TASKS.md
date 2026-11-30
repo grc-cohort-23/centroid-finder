@@ -37,7 +37,13 @@ Handles used below: **Mason = `sabinMas`**, **Drew = `onjamm`**.
    ```
    git checkout <your-branch> && git merge main
    ```
-10. **One open branch per agent per repo.** Take tasks in the merge order of Section 4. Different repos can run at the same time.
+10. **Several open PRs are allowed.** Each person may have more than one open PR in a repo at the same time (use a draft PR for work in progress), on these conditions:
+    - Every branch starts from the latest `main`, never from another open branch. No stacking: a squash merge of the earlier PR leaves the later ones conflicting.
+    - No two open PRs touch the same file. Check the tasks' "May touch" lists against each other before you open a second PR. Tasks that share a file wait for the earlier one to merge, in the order of Section 4.
+    - A task that lists a dependency ("Depends on", or a gate in Section 4) starts after that dependency has merged.
+    - Review the oldest PR first. Merge in the order PRs become ready, not in task number order, and wait for green CI before asking for an LGTM.
+    - Rule 9 still applies: after any PR merges, merge `main` into your other open branches.
+    Different repos can run at the same time. (Changed 2026-11-30 with both partners' agreement; it used to be one open branch per agent per repo.)
 11. **Never delete the branches the professor grades.** Backend: `main`, `server`, `video`, `video-agentic-approach`. Frontend: `main`, `onjamm-dev`, `sabinmas-dev`.
 12. **Secrets.** Supabase keys live only in `.env` files, which are gitignored. Share them through a password manager, never through chat, the pair relay, a commit or a PR. The **service-role key** is server-only and must never reach the frontend or any `VITE_` variable.
 13. **README is human-written.** Our `polish.md` says the README must not be AI-written, because recruiters spot that style. For the two README tasks (B-D3, F-D1) the agent does **not** draft prose. It may run commands to check the README's steps, check links, and leave review comments. Commits to a README contain only human-written text.
@@ -146,7 +152,7 @@ Mason:  S-0 (manual, no code)      B-R1 -> B-B1 -> B-R2 -> B-P1 -> B-B2 -> B-P2 
 Drew:   B-S1 -> B-U1 -> B-DB1 -> B-DB2 -> B-A1 -> B-J1 -> B-M1 -> B-E2 -> B-S2 -> B-D3      (B-H1 is parked)
 ```
 
-Drew's server tasks all touch `server/app.js`, so they go strictly one after another. Mason's Java tasks share files too (`VideoSummaryApp.java`, `FfmpegVideoFrameGrabber.java`, `SamplingVideoGroupFinder.java`), so they also go in order.
+Drew's server tasks all touch `server/app.js`, so two of them are never open together: each waits for the previous one to merge. Mason's Java tasks share files too (`VideoSummaryApp.java`, `FfmpegVideoFrameGrabber.java`, `SamplingVideoGroupFinder.java`), so tasks that share a file go in order. B-B1, B-R2 and B-P2 touch different files and may be open together (rule 10); B-P1 comes before B-B2 (same file) and B-D1, which edits comments in every Java file, comes last.
 
 ### Cross-repo gates (what has to merge before something else can start or be checked)
 
