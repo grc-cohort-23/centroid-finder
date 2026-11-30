@@ -105,5 +105,23 @@ export function createSupabaseJobStore({ client }) {
     return (data ?? []).map(fromRow);
   }
 
-  return { saveJob, getJob, updateJob, listJobs };
+  /**
+   * Sets every row with `status = 'processing'` to `status = 'error'` with a
+   * short message. Called once on server startup.
+   *
+   * @returns {Promise<void>}
+   */
+  async function markStuckJobsAsError() {
+    const { error } = await client
+      .from('jobs')
+      .update({
+        status: 'error',
+        error: 'The server restarted while this video was processing.',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('status', 'processing');
+    if (error) throw new Error(`markStuckJobsAsError failed: ${error.message}`);
+  }
+
+  return { saveJob, getJob, updateJob, listJobs, markStuckJobsAsError };
 }

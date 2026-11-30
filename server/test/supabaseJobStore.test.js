@@ -225,3 +225,30 @@ test('listJobs throws when Supabase returns an error', async () => {
     /listJobs failed: permission denied/
   );
 });
+
+// ---------------------------------------------------------------------------
+// markStuckJobsAsError
+// ---------------------------------------------------------------------------
+
+test('markStuckJobsAsError sends an update with status=error filtered by processing', async () => {
+  let captured;
+  const client = makeClient((q) => { captured = q; return ok(null); });
+  const store = createSupabaseJobStore({ client });
+
+  await store.markStuckJobsAsError();
+
+  assert.equal(captured.operation, 'update');
+  assert.equal(captured.changes.status, 'error');
+  assert.ok(captured.changes.error.includes('server restarted'));
+  assert.ok(captured.changes.updated_at);
+  assert.equal(captured.filters.status, 'processing');
+});
+
+test('markStuckJobsAsError throws when Supabase returns an error', async () => {
+  const client = makeClient(() => fail('connection lost'));
+  const store = createSupabaseJobStore({ client });
+  await assert.rejects(
+    () => store.markStuckJobsAsError(),
+    /markStuckJobsAsError failed: connection lost/
+  );
+});

@@ -49,7 +49,9 @@ export function runJob({
 
   child.on('error', async (err) => {
     // spawn itself failed — Java not on PATH, JAR missing, etc.
-    await updateJob(jobId, { status: 'error', error: `Error processing video: ${err.message}` })
+    // Log the raw error; send only a short message to the client.
+    console.error(`[job ${jobId}] spawn error:`, err.message);
+    await updateJob(jobId, { status: 'error', error: 'Error processing video: could not start the processor' })
       .catch(console.error);
   });
 
@@ -64,8 +66,15 @@ export function runJob({
       if (code === 0 && hasCsv) {
         await updateJob(jobId, { status: 'done', result: `/results/${jobId}.csv` });
       } else {
-        const detail = stderrOutput.trim() || 'the processor did not produce a result';
-        await updateJob(jobId, { status: 'error', error: `Error processing video: ${detail}` });
+        // Log the full stderr (may contain Java stack traces and file paths) but
+        // never send it to the client; just include the exit code for diagnosis.
+        if (stderrOutput.trim()) {
+          console.error(`[job ${jobId}] stderr:`, stderrOutput.trim());
+        }
+        await updateJob(jobId, {
+          status: 'error',
+          error: `Error processing video: exited with code ${code}`,
+        });
       }
     } catch (err) {
       console.error('Could not update job', jobId, err);

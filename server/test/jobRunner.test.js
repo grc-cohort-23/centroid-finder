@@ -124,10 +124,10 @@ test('exit 0 without a CSV file sets the job to error', async () => {
   const job = await getJob(jobId);
   assert.equal(job.status, 'error');
   assert.ok(job.error.includes('Error processing video'));
-  assert.ok(job.error.includes('the processor did not produce a result'));
+  assert.ok(job.error.includes('exited with code 0'));
 });
 
-test('non-zero exit sets the job to error and includes the stderr text', async () => {
+test('non-zero exit sets the job to error with the exit code (stderr goes to the log, not the client)', async () => {
   const jobId = 'aaaaaaaa-0000-4000-8000-000000000003';
   const { child } = await startFakeJob(jobId);
 
@@ -137,7 +137,9 @@ test('non-zero exit sets the job to error and includes the stderr text', async (
 
   const job = await getJob(jobId);
   assert.equal(job.status, 'error');
-  assert.ok(job.error.includes('Invalid color argument'));
+  assert.ok(job.error.includes('exited with code 1'));
+  // Raw stderr must NOT be in the job error (it was logged to console.error instead)
+  assert.equal(job.error.includes('Invalid color argument'), false);
 });
 
 test('non-zero exit sets the job to error even when a CSV exists', async () => {
@@ -154,7 +156,7 @@ test('non-zero exit sets the job to error even when a CSV exists', async () => {
   assert.equal(job.status, 'error');
 });
 
-test('spawn error event sets the job to error', async () => {
+test('spawn error event sets the job to error with a short message (raw error goes to the log)', async () => {
   const jobId = 'aaaaaaaa-0000-4000-8000-000000000004';
   const { child } = await startFakeJob(jobId);
 
@@ -163,7 +165,9 @@ test('spawn error event sets the job to error', async () => {
 
   const job = await getJob(jobId);
   assert.equal(job.status, 'error');
-  assert.ok(job.error.includes('spawn ENOENT'));
+  assert.ok(job.error.includes('could not start the processor'));
+  // Raw error message must NOT be in the job record
+  assert.equal(job.error.includes('spawn ENOENT'), false);
 });
 
 test('a synchronous spawn failure throws to the caller instead of becoming a rejected promise', () => {

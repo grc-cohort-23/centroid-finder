@@ -85,5 +85,35 @@ export function createFileJobStore({ jobsDir }) {
     return jobs.slice(0, limit);
   }
 
-  return { saveJob, getJob, updateJob, listJobs };
+  /**
+   * Finds every job with `status: "processing"` and marks it as errored.
+   * Called once on server startup so jobs orphaned by a restart do not stay stuck.
+   *
+   * @returns {Promise<void>}
+   */
+  async function markStuckJobsAsError() {
+    let files;
+    try {
+      files = await readdir(jobsDir);
+    } catch {
+      return;
+    }
+    for (const f of files) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const job = JSON.parse(await readFile(path.join(jobsDir, f), 'utf8'));
+        if (job.status === 'processing') {
+          await saveJob({
+            ...job,
+            status: 'error',
+            error: 'The server restarted while this video was processing.',
+          });
+        }
+      } catch {
+        // skip corrupted files
+      }
+    }
+  }
+
+  return { saveJob, getJob, updateJob, listJobs, markStuckJobsAsError };
 }

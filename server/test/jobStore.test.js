@@ -69,3 +69,23 @@ test('listJobs filters by userId', async () => {
   assert.ok(jobs.every((j) => j.userId === 'user-a'));
   assert.ok(jobs.some((j) => j.jobId === idC));
 });
+
+test('markStuckJobsAsError sets processing jobs to error', async () => {
+  const idE = `${BASE}6`;
+  const idF = `${BASE}7`;
+  await store.saveJob({ jobId: idE, status: 'processing', createdAt: '2026-01-01T00:06:00.000Z', userId: null });
+  await store.saveJob({ jobId: idF, status: 'done', createdAt: '2026-01-01T00:07:00.000Z', userId: null });
+
+  await store.markStuckJobsAsError();
+
+  const stuck = await store.getJob(idE);
+  assert.equal(stuck.status, 'error');
+  assert.ok(stuck.error.includes('server restarted'));
+
+  const done = await store.getJob(idF);
+  assert.equal(done.status, 'done');
+});
+
+test('markStuckJobsAsError is a no-op when no jobs are processing', async () => {
+  await assert.doesNotReject(() => store.markStuckJobsAsError());
+});
