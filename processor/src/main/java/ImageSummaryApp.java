@@ -41,9 +41,9 @@ public class ImageSummaryApp {
         String hexTargetColor = args[1];
         int threshold = 0;
         try {
-            threshold = Integer.parseInt(args[2]);
+            threshold = ArgumentParser.parseThreshold(args[2]);
         } catch (NumberFormatException e) {
-            System.err.println("Threshold must be an integer.");
+            System.err.println(ArgumentParser.BAD_THRESHOLD_MESSAGE);
             return;
         }
         
@@ -58,9 +58,9 @@ public class ImageSummaryApp {
         // Parse the target color from a hex string (format RRGGBB) into a 24-bit integer (0xRRGGBB)
         int targetColor = 0;
         try {
-            targetColor = Integer.parseInt(hexTargetColor, 16);
+            targetColor = ArgumentParser.parseTargetColor(hexTargetColor);
         } catch (NumberFormatException e) {
-            System.err.println("Invalid hex target color. Please provide a color in RRGGBB format.");
+            System.err.println(ArgumentParser.BAD_COLOR_MESSAGE);
             return;
         }
         

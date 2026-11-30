@@ -2,7 +2,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * The Video Summary Application.
@@ -53,12 +52,6 @@ public class VideoSummaryApp {
     /** Exit code: the output CSV file could not be created or written. */
     static final int EXIT_CSV_WRITE_FAILED = 6;
 
-    private static final String USAGE =
-            "Usage: java -jar videoprocessor.jar <input_video> <output_csv> <hex_target_color> <threshold>";
-
-    /** Exactly six hex digits, matching the documented RRGGBB format. */
-    private static final Pattern HEX_COLOR = Pattern.compile("[0-9A-Fa-f]{6}");
-
     /**
      * Entry point. Runs the app and exits the JVM with a non-zero code if anything failed.
      *
@@ -86,31 +79,20 @@ public class VideoSummaryApp {
      * @return {@link #EXIT_OK} on success, otherwise one of the non-zero EXIT_* codes
      */
     static int run(String[] args) {
-        if (args.length != 4) {
-            // Wrong usage is a failure, so it goes to stderr where the server will see it.
-            System.err.println(USAGE);
-            return EXIT_USAGE;
-        }
-
-        String inputVideoPath = args[0];
-        String outputCsvPath = args[1];
-        String hexTargetColor = args[2];
-
-        int threshold;
+        // ArgumentParser checks the argument count, threshold and color (see that class).
+        ArgumentParser.VideoArguments arguments;
         try {
-            threshold = parseThreshold(args[3]);
-        } catch (NumberFormatException e) {
-            System.err.println("Threshold must be an integer.");
-            return EXIT_BAD_THRESHOLD;
+            arguments = ArgumentParser.parseVideoArguments(args);
+        } catch (ArgumentParser.ArgumentException e) {
+            // A usage mistake is a failure, so the message goes to stderr where the server will see it.
+            System.err.println(e.getMessage());
+            return exitCodeFor(e.getProblem());
         }
 
-        int targetColor;
-        try {
-            targetColor = parseTargetColor(hexTargetColor);
-        } catch (NumberFormatException e) {
-            System.err.println("Invalid hex target color. Please provide a color in RRGGBB format.");
-            return EXIT_BAD_COLOR;
-        }
+        String inputVideoPath = arguments.inputVideoPath();
+        String outputCsvPath = arguments.outputCsvPath();
+        int targetColor = arguments.targetColor();
+        int threshold = arguments.threshold();
 
         // Reuse the Part 1 image pipeline, unchanged.
         ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
@@ -154,30 +136,42 @@ public class VideoSummaryApp {
     }
 
     /**
-     * Parses a hex color string in RRGGBB format into a 24-bit integer (0xRRGGBB).
+     * Maps a kind of argument mistake to this app's exit code.
      *
-     * The string must be exactly six hex digits. Integer.parseInt alone would also accept
-     * things like "-1" or "FFF", which are not valid colors, so the format is checked first.
+     * @param problem what {@link ArgumentParser} found wrong
+     * @return the matching EXIT_* code
+     */
+    private static int exitCodeFor(ArgumentParser.Problem problem) {
+        return switch (problem) {
+            case WRONG_ARGUMENT_COUNT -> EXIT_USAGE;
+            case BAD_THRESHOLD -> EXIT_BAD_THRESHOLD;
+            case BAD_COLOR -> EXIT_BAD_COLOR;
+        };
+    }
+
+    /**
+     * Parses a hex color string in RRGGBB format into a 24-bit integer (0xRRGGBB).
+     * Kept so existing callers and tests still work; the parsing itself lives in
+     * {@link ArgumentParser#parseTargetColor(String)}.
      *
      * @param hexColor the hex color string to parse
      * @return the parsed color as a 24-bit integer
      * @throws NumberFormatException if hexColor is not exactly six hex digits
      */
     static int parseTargetColor(String hexColor) {
-        if (hexColor == null || !HEX_COLOR.matcher(hexColor).matches()) {
-            throw new NumberFormatException("Not an RRGGBB hex color: " + hexColor);
-        }
-        return Integer.parseInt(hexColor, 16);
+        return ArgumentParser.parseTargetColor(hexColor);
     }
 
     /**
      * Parses a binarization threshold from a command-line argument string.
+     * Kept so existing callers and tests still work; the parsing itself lives in
+     * {@link ArgumentParser#parseThreshold(String)}.
      *
      * @param thresholdArg the threshold string to parse
      * @return the parsed threshold
      * @throws NumberFormatException if thresholdArg is not a valid integer
      */
     static int parseThreshold(String thresholdArg) {
-        return Integer.parseInt(thresholdArg);
+        return ArgumentParser.parseThreshold(thresholdArg);
     }
 }
