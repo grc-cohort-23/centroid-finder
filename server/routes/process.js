@@ -10,10 +10,14 @@ import { runJob } from '../lib/jobRunner.js';
  * Creates the process router wired to a specific job store.
  *
  * @param {{ saveJob, getJob, updateJob }} store
+ * @param {{ maxConcurrent?: number, spawnFn?: Function }} [opts]
+ *   maxConcurrent overrides the concurrent-job cap (default: config value);
+ *   spawnFn is passed to runJob so tests can run without Java.
  * @returns {import('express').Router}
  */
-export function createProcessRouter(store) {
+export function createProcessRouter(store, { maxConcurrent = config.maxConcurrentJobs, spawnFn } = {}) {
   const router = Router();
+  let activeJobs = 0;
 
   /**
    * POST /process/:filename?targetColor=RRGGBB&threshold=N
@@ -49,6 +53,19 @@ export function createProcessRouter(store) {
       return res.status(404).json({ error: 'Video not found' });
     }
 
+    // Check and reserve the slot with no `await` in between, so two requests
+    // arriving together cannot both pass the check and exceed the cap.
+    if (activeJobs >= maxConcurrent) {
+      return res.status(429).json({ error: 'Too many jobs running, try again shortly' });
+    }
+    activeJobs++;
+    let slotReleased = false;
+    function releaseSlot() {
+      if (slotReleased) return;
+      slotReleased = true;
+      activeJobs--;
+    }
+
     try {
       const jobId = uuidv4();
       const outputPath = path.join(config.resultsDir, `${jobId}.csv`);
@@ -63,6 +80,16 @@ export function createProcessRouter(store) {
         createdAt: new Date().toISOString(),
       });
 
+      // Wrap updateJob so the slot is freed when the job reaches a final status,
+      // even if the store write itself fails.
+      async function updateJobTracked(id, changes) {
+        try {
+          return await store.updateJob(id, changes);
+        } finally {
+          if (changes.status === 'done' || changes.status === 'error') releaseSlot();
+        }
+      }
+
       runJob({
         jobId,
         jarPath: config.jarPath,
@@ -70,11 +97,14 @@ export function createProcessRouter(store) {
         outputPath,
         targetColor,
         threshold,
-        updateJob: store.updateJob,
+        updateJob: updateJobTracked,
+        ...(spawnFn && { spawnFn }),
       });
 
       res.status(202).json({ jobId });
     } catch (err) {
+      // saveJob or a synchronous spawn failure: no job is running, so give the slot back.
+      releaseSlot();
       res.status(500).json({ error: 'Error starting job' });
     }
   });
