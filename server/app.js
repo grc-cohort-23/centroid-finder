@@ -8,6 +8,7 @@ import { config } from './config.js';
 import videosRouter from './routes/videos.js';
 import thumbnailRouter from './routes/thumbnail.js';
 import processRouter from './routes/process.js';
+import uploadRouter from './routes/upload.js';
 
 const app = express();
 
@@ -18,5 +19,6 @@ app.use('/results', express.static(config.resultsDir));
 app.use(videosRouter);
 app.use(thumbnailRouter);
 app.use(processRouter);
+app.use(uploadRouter);
 
 export default app;
