@@ -2,9 +2,9 @@ import { Router } from 'express';
 import { readdir } from 'fs/promises';
 import path from 'path';
 import { config } from '../config.js';
+import { VIDEO_EXTENSIONS } from '../lib/validate.js';
 
 const router = Router();
-const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.avi', '.mkv', '.webm'];
 
 /**
  * GET /api/videos

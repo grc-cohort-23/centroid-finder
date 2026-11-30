@@ -4,12 +4,40 @@ import { isSafeFilename, isValidColor, isValidThreshold, isUuid } from '../lib/v
 
 // --- isSafeFilename ---
 
-test('isSafeFilename accepts a plain video filename', () => {
+test('isSafeFilename accepts .mp4', () => {
   assert.ok(isSafeFilename('ball.mp4'));
 });
 
-test('isSafeFilename accepts a filename with no extension', () => {
-  assert.ok(isSafeFilename('video'));
+test('isSafeFilename accepts .mov', () => {
+  assert.ok(isSafeFilename('clip.mov'));
+});
+
+test('isSafeFilename accepts .avi', () => {
+  assert.ok(isSafeFilename('clip.avi'));
+});
+
+test('isSafeFilename accepts .mkv', () => {
+  assert.ok(isSafeFilename('clip.mkv'));
+});
+
+test('isSafeFilename accepts .webm', () => {
+  assert.ok(isSafeFilename('clip.webm'));
+});
+
+test('isSafeFilename rejects wrong extension', () => {
+  assert.ok(!isSafeFilename('video.exe'));
+});
+
+test('isSafeFilename rejects no extension', () => {
+  assert.ok(!isSafeFilename('video'));
+});
+
+test('isSafeFilename rejects dot-file', () => {
+  assert.ok(!isSafeFilename('.env'));
+});
+
+test('isSafeFilename rejects dot-file with video extension', () => {
+  assert.ok(!isSafeFilename('.mp4'));
 });
 
 test('isSafeFilename rejects path traversal with ..', () => {
@@ -64,12 +92,20 @@ test('isValidColor rejects empty string', () => {
 
 // --- isValidThreshold ---
 
-test('isValidThreshold accepts digit-only string', () => {
+test('isValidThreshold accepts 0', () => {
+  assert.ok(isValidThreshold('0'));
+});
+
+test('isValidThreshold accepts 120', () => {
   assert.ok(isValidThreshold('120'));
 });
 
-test('isValidThreshold accepts single digit', () => {
-  assert.ok(isValidThreshold('0'));
+test('isValidThreshold accepts 441 (max RGB distance)', () => {
+  assert.ok(isValidThreshold('441'));
+});
+
+test('isValidThreshold rejects 442', () => {
+  assert.ok(!isValidThreshold('442'));
 });
 
 test('isValidThreshold rejects decimal', () => {

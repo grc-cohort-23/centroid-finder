@@ -1,21 +1,28 @@
 import path from 'path';
 
+export const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.avi', '.mkv', '.webm'];
+
 /**
- * Returns true only if `name` is a plain filename with no path separators or
- * directory-traversal sequences. Guards against inputs like `../../etc/passwd`.
+ * Returns true only if `name` is a plain filename with no path separators,
+ * directory-traversal sequences, leading dots, or non-video extensions.
+ * Guards against inputs like `../../etc/passwd` and `.env`.
  *
  * @param {unknown} name
  * @returns {boolean}
  */
 export function isSafeFilename(name) {
-  return (
-    typeof name === 'string' &&
-    name.length > 0 &&
-    !/[\\/]/.test(name) &&
-    name !== '.' &&
-    name !== '..' &&
-    name === path.basename(name)
-  );
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    /[\\/]/.test(name) ||
+    name === '.' ||
+    name === '..' ||
+    name !== path.basename(name) ||
+    name.startsWith('.')
+  ) {
+    return false;
+  }
+  return VIDEO_EXTENSIONS.includes(path.extname(name).toLowerCase());
 }
 
 /**
@@ -29,13 +36,16 @@ export function isValidColor(color) {
 }
 
 /**
- * Returns true if `threshold` is a string containing only digits (whole number).
+ * Returns true if `threshold` is a whole-number string in [0, 441].
+ * 441 is the maximum possible RGB distance (sqrt(255²+255²+255²) ≈ 441.67).
  *
  * @param {unknown} threshold
  * @returns {boolean}
  */
 export function isValidThreshold(threshold) {
-  return typeof threshold === 'string' && /^\d+$/.test(threshold);
+  if (typeof threshold !== 'string' || !/^\d+$/.test(threshold)) return false;
+  const n = Number(threshold);
+  return n >= 0 && n <= 441;
 }
 
 /**
