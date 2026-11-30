@@ -15,6 +15,7 @@ import thumbnailRouter from './routes/thumbnail.js';
 import { createProcessRouter } from './routes/process.js';
 import uploadRouter from './routes/upload.js';
 import { createJobsRouter } from './routes/jobs.js';
+import { createMetadataRouter } from './routes/metadata.js';
 
 /**
  * @param {{ store?: object, verifyToken?: Function }} [opts]
@@ -38,6 +39,7 @@ export function createApp({ store, verifyToken } = {}) {
   app.use(createProcessRouter(jobStore));
   app.use(uploadRouter);
   app.use(createJobsRouter(jobStore));
+  app.use(createMetadataRouter());
 
   return app;
 }
