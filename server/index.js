@@ -1,11 +1,22 @@
 import { mkdir } from 'fs/promises';
-import app from './app.js';
 import { config } from './config.js';
+import { createFileJobStore } from './lib/jobStore.js';
+import { createSupabaseJobStore } from './lib/supabaseJobStore.js';
+import { createApp } from './app.js';
+
+let store;
+if (config.supabaseUrl && config.supabaseServiceRoleKey) {
+  const { createClient } = await import('@supabase/supabase-js');
+  const client = createClient(config.supabaseUrl, config.supabaseServiceRoleKey);
+  store = createSupabaseJobStore({ client });
+} else {
+  await mkdir(config.jobsDir, { recursive: true });
+  store = createFileJobStore({ jobsDir: config.jobsDir });
+}
 
 await mkdir(config.resultsDir, { recursive: true });
-await mkdir(config.jobsDir, { recursive: true });
 
+const app = createApp({ store });
 app.listen(config.port, () => {
   console.log(`Server running on port ${config.port}`);
 });
-
