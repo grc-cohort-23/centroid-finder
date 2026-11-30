@@ -1,56 +1,89 @@
-import { readFile, writeFile, rename } from 'fs/promises';
+import { readFile, readdir, writeFile, rename } from 'fs/promises';
 import path from 'path';
-import { config } from '../config.js';
 import { isUuid } from './validate.js';
 
-const jobPath = (jobId) => path.join(config.jobsDir, `${jobId}.json`);
-
 /**
- * Persists a job record to disk atomically.
+ * Creates a file-backed job store. Each job is a JSON file in `jobsDir`,
+ * written atomically via a write-then-rename pattern so a concurrent reader
+ * never sees a partially-written file.
  *
- * Writes to a `.tmp` file first, then renames it to the real path. This
- * write-then-rename pattern ensures a concurrent reader never sees a
- * partially written file — the rename is atomic on POSIX systems.
- *
- * @param {{ jobId: string, status: string, [key: string]: any }} job
- * @returns {Promise<void>}
+ * @param {{ jobsDir: string }} opts
+ * @returns {{ saveJob, getJob, updateJob, listJobs }}
  */
-export async function saveJob(job) {
-  const tmp = `${jobPath(job.jobId)}.tmp`;
-  await writeFile(tmp, JSON.stringify(job, null, 2));
-  await rename(tmp, jobPath(job.jobId));
-}
+export function createFileJobStore({ jobsDir }) {
+  const jobPath = (jobId) => path.join(jobsDir, `${jobId}.json`);
 
-/**
- * Reads a job record from disk.
- *
- * Returns `null` (instead of throwing) for the two expected missing-job
- * cases: an invalid jobId format and a file that doesn't exist yet.
- *
- * @param {string} jobId - UUID of the job
- * @returns {Promise<object|null>} The parsed job object, or null if not found
- * @throws If the file exists but cannot be read or parsed
- */
-export async function getJob(jobId) {
-  if (!isUuid(jobId)) return null;
-  try {
-    return JSON.parse(await readFile(jobPath(jobId), 'utf8'));
-  } catch (err) {
-    if (err.code === 'ENOENT') return null;
-    throw err;
+  /**
+   * Persists a job record to disk atomically.
+   *
+   * @param {{ jobId: string, status: string, [key: string]: any }} job
+   * @returns {Promise<void>}
+   */
+  async function saveJob(job) {
+    const tmp = `${jobPath(job.jobId)}.tmp`;
+    await writeFile(tmp, JSON.stringify(job, null, 2));
+    await rename(tmp, jobPath(job.jobId));
   }
-}
 
-/**
- * Merges `changes` into an existing job record and saves it.
- * No-ops silently if the job does not exist.
- *
- * @param {string} jobId    - UUID of the job to update
- * @param {object} changes  - Fields to merge (e.g. `{ status: "done", result: "…" }`)
- * @returns {Promise<void>}
- */
-export async function updateJob(jobId, changes) {
-  const job = await getJob(jobId);
-  if (!job) return;
-  await saveJob({ ...job, ...changes });
+  /**
+   * Reads a job record from disk.
+   * Returns `null` for an invalid jobId or a file that does not exist.
+   *
+   * @param {string} jobId
+   * @returns {Promise<object|null>}
+   */
+  async function getJob(jobId) {
+    if (!isUuid(jobId)) return null;
+    try {
+      return JSON.parse(await readFile(jobPath(jobId), 'utf8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    }
+  }
+
+  /**
+   * Merges `changes` into an existing job record and saves it.
+   * No-ops silently if the job does not exist.
+   *
+   * @param {string} jobId
+   * @param {object} changes
+   * @returns {Promise<void>}
+   */
+  async function updateJob(jobId, changes) {
+    const job = await getJob(jobId);
+    if (!job) return;
+    await saveJob({ ...job, ...changes });
+  }
+
+  /**
+   * Lists jobs, newest first.
+   *
+   * @param {{ userId?: string|null, limit?: number }} [opts]
+   * @returns {Promise<object[]>}
+   */
+  async function listJobs({ userId, limit = 100 } = {}) {
+    let files;
+    try {
+      files = await readdir(jobsDir);
+    } catch {
+      return [];
+    }
+    const jobs = [];
+    for (const f of files) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const job = JSON.parse(await readFile(path.join(jobsDir, f), 'utf8'));
+        if (userId === undefined || job.userId === userId) {
+          jobs.push(job);
+        }
+      } catch {
+        // skip corrupted or partially-written files
+      }
+    }
+    jobs.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return jobs.slice(0, limit);
+  }
+
+  return { saveJob, getJob, updateJob, listJobs };
 }

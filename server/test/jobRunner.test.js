@@ -16,7 +16,9 @@ const outputDir = await mkdtemp(join(tmpdir(), 'cf-jobrunner-test-results-'));
 process.env.JOBS_DIR = jobsDir;
 
 const { runJob } = await import('../lib/jobRunner.js');
-const { saveJob, getJob } = await import('../lib/jobStore.js');
+const { createFileJobStore } = await import('../lib/jobStore.js');
+const store = createFileJobStore({ jobsDir });
+const { saveJob, getJob } = store;
 
 after(async () => {
   await rm(jobsDir, { recursive: true, force: true });
@@ -72,6 +74,7 @@ async function startFakeJob(jobId) {
     targetColor: 'ff0000',
     threshold: '50',
     spawnFn,
+    updateJob: store.updateJob,
   });
 
   return { child, outputPath, spawnCalls };
@@ -176,6 +179,7 @@ test('a synchronous spawn failure throws to the caller instead of becoming a rej
         outputPath: join(outputDir, 'never-written.csv'),
         targetColor: 'ff0000',
         threshold: '50',
+        updateJob: store.updateJob,
         spawnFn: () => {
           throw new TypeError('bad spawn arguments');
         },

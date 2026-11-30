@@ -1,6 +1,5 @@
 import { spawn as nodeSpawn } from 'child_process';
 import { access } from 'fs/promises';
-import { updateJob } from './jobStore.js';
 
 /**
  * Spawns the Java processor JAR as a background process and updates the job
@@ -17,10 +16,11 @@ import { updateJob } from './jobStore.js';
  * @param {string}   opts.outputPath - absolute path where the JAR should write the CSV
  * @param {string}   opts.targetColor - 6-char hex color (RRGGBB)
  * @param {string}   opts.threshold  - integer threshold as a string
- * @param {Function} [opts.spawnFn]  - injectable spawn function; defaults to child_process.spawn.
- *                                     Accepts the same arguments as spawn and must return a
- *                                     ChildProcess-like object with stderr, on('error'), on('exit')
- *                                     and unref(). Pass a fake here in tests to avoid needing Java.
+ * @param {Function} [opts.spawnFn]   - injectable spawn function; defaults to child_process.spawn.
+ *                                      Accepts the same arguments as spawn and must return a
+ *                                      ChildProcess-like object with stderr, on('error'), on('exit')
+ *                                      and unref(). Pass a fake here in tests to avoid needing Java.
+ * @param {Function}  opts.updateJob   - `store.updateJob` from the injected job store.
  * @returns {void} Returns as soon as the child is launched; the job record is updated later by the
  *                 child's 'error' and 'exit' handlers.
  * @throws If `spawnFn` throws synchronously. This is deliberately NOT async: the route calls
@@ -36,6 +36,7 @@ export function runJob({
   targetColor,
   threshold,
   spawnFn = nodeSpawn,
+  updateJob,
 }) {
   let stderrOutput = '';
   const child = spawnFn(
