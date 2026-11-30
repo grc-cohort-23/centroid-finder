@@ -88,8 +88,10 @@ public class DfsBinaryGroupFinder implements BinaryGroupFinder {
         int columns = image[0].length;
 
         int size = 0;
-        int sumX = 0;
-        int sumY = 0;
+        // long, not int: the sum of the x (or y) coordinates of a big group can pass the
+        // largest int (about 2.1 billion), e.g. one large group on a 4K frame.
+        long sumX = 0;
+        long sumY = 0;
 
         int [][] directions = {
             {-1, 0}, //Up

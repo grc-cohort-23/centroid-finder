@@ -77,6 +77,37 @@ public class DfsBinaryGroupFinderTest {
         assertEquals(new Group(6, new Coordinate(1, 0)), result.get(0));
     }
 
+    // The x coordinates of a single row of N ones add up to N * (N - 1) / 2. For N = 70000 that is
+    // 2,449,965,000, which is larger than the biggest int (2,147,483,647), so a sum kept in an int
+    // overflows to a negative number and the centroid comes out wrong. A 4K frame with a large
+    // group reaches the same sizes. 2449965000 / 70000 = 34999 (integer division).
+    @Test
+    void wideGroup_xSumLargerThanIntMax_centroidIsStillCorrect() {
+        int width = 70000;
+        int[][] image = new int[1][width];
+        java.util.Arrays.fill(image[0], 1);
+
+        List<Group> result = finder.findConnectedGroups(image);
+
+        assertEquals(1, result.size());
+        assertEquals(new Group(width, new Coordinate(34999, 0)), result.get(0));
+    }
+
+    // Same as above for y: one column of 70000 ones has a y sum of 2,449,965,000.
+    @Test
+    void tallGroup_ySumLargerThanIntMax_centroidIsStillCorrect() {
+        int height = 70000;
+        int[][] image = new int[height][1];
+        for (int row = 0; row < height; row++) {
+            image[row][0] = 1;
+        }
+
+        List<Group> result = finder.findConnectedGroups(image);
+
+        assertEquals(1, result.size());
+        assertEquals(new Group(height, new Coordinate(0, 34999)), result.get(0));
+    }
+
     // Bad input: nulls throw NullPointerException, everything else invalid throws IllegalArgumentException
     @Test
     void invalidInput_throwsExpectedExceptions() {
