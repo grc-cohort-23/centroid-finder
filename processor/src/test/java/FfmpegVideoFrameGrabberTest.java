@@ -1,3 +1,4 @@
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -94,5 +95,21 @@ public class FfmpegVideoFrameGrabberTest {
         Files.writeString(notAVideo, "plain text pretending to be a video");
 
         assertThrows(IOException.class, () -> new FfmpegVideoFrameGrabber(notAVideo.toString()));
+    }
+
+    // peekTimestamp() matches the timestamp nextFrame() returns, and skipFrame() advances past a frame
+    @Test
+    void peekAndSkip_matchNextFrameTimestamps() throws Exception {
+        try (FfmpegVideoFrameGrabber a = new FfmpegVideoFrameGrabber(fixtureVideoPath());
+             FfmpegVideoFrameGrabber b = new FfmpegVideoFrameGrabber(fixtureVideoPath())) {
+            while (a.hasNext()) {
+                double peeked = a.peekTimestamp();
+                assertEquals(b.nextFrame().timestamp(), peeked);
+                a.skipFrame();
+            }
+            assertFalse(b.hasNext());
+            assertThrows(NoSuchElementException.class, a::peekTimestamp);
+            assertThrows(NoSuchElementException.class, a::skipFrame);
+        }
     }
 }

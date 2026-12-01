@@ -13,6 +13,7 @@ public class SamplingVideoGroupFinderTest {
     // Fake grabber: hands out a preset sequence of frames, one per call to nextFrame()
     private static class StubGrabber implements VideoFrameGrabber {
         private final Deque<FrameData> frames;
+        int nextFrameCalls = 0;
 
         StubGrabber(List<FrameData> frames) {
             this.frames = new ArrayDeque<>(frames);
@@ -25,7 +26,18 @@ public class SamplingVideoGroupFinderTest {
 
         @Override
         public FrameData nextFrame() {
+            nextFrameCalls++;
             return frames.removeFirst();
+        }
+
+        @Override
+        public double peekTimestamp() {
+            return frames.peekFirst().timestamp();
+        }
+
+        @Override
+        public void skipFrame() {
+            frames.removeFirst();
         }
     }
 
@@ -136,5 +148,23 @@ public class SamplingVideoGroupFinderTest {
         List<VideoResult> results = finder.findCentroids();
 
         assertEquals(List.of(0.0, 3.0, 3.2), results.stream().map(VideoResult::timestamp).toList());
+    }
+
+    // Frames that are not sampled are skipped, never converted by nextFrame()
+    @Test
+    void unsampledFrames_areSkippedWithoutConversion() {
+        StubGrabber grabber = new StubGrabber(List.of(
+            new FrameData(image, 0.0),
+            new FrameData(image, 0.1),
+            new FrameData(image, 0.2),
+            new FrameData(image, 0.5)
+        ));
+        StubImageGroupFinder imageGroupFinder = new StubImageGroupFinder(List.of());
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(grabber, imageGroupFinder, 0.5);
+
+        List<VideoResult> results = finder.findCentroids();
+
+        assertEquals(2, results.size());
+        assertEquals(2, grabber.nextFrameCalls);
     }
 }
