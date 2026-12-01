@@ -131,23 +131,61 @@ public class SamplingVideoGroupFinderTest {
         assertEquals(List.of(0.0, 0.6), results.stream().map(VideoResult::timestamp).toList());
     }
 
-    // A gap larger than the interval still produces a result for every frame that arrives
-    // once its timestamp is past the target, since the target only advances by
-    // intervalSeconds each time, not by jumping ahead to the frame's own timestamp
+    // After a gap, one frame is processed and the target becomes its timestamp plus the interval,
+    // so a frame 0.2 s later is skipped (3.2 < 3.5) instead of producing a second row
     @Test
-    void gapBetweenTimestamps_processesEveryFrameUntilCaughtUp() {
+    void gapBetweenTimestamps_producesOneRowNotABurst() {
         List<Group> groups = List.of(new Group(1, new Coordinate(0, 0)));
         StubGrabber grabber = new StubGrabber(List.of(
             new FrameData(image, 0.0),
             new FrameData(image, 3.0),
-            new FrameData(image, 3.2)
+            new FrameData(image, 3.2),
+            new FrameData(image, 3.5)
         ));
         StubImageGroupFinder imageGroupFinder = new StubImageGroupFinder(groups);
         SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(grabber, imageGroupFinder, 0.5);
 
         List<VideoResult> results = finder.findCentroids();
 
-        assertEquals(List.of(0.0, 3.0, 3.2), results.stream().map(VideoResult::timestamp).toList());
+        assertEquals(List.of(0.0, 3.0, 3.5), results.stream().map(VideoResult::timestamp).toList());
+    }
+
+    // No two sampled rows are ever closer together than the interval apart, whatever the gaps
+    @Test
+    void sampledRows_areNeverCloserThanTheInterval() {
+        List<FrameData> frames = new java.util.ArrayList<>();
+        double[] stamps = {0.0, 0.1, 0.45, 0.5, 2.9, 3.0, 3.1, 3.4, 3.6, 3.7, 9.0, 9.2};
+        for (double t : stamps) {
+            frames.add(new FrameData(image, t));
+        }
+        StubGrabber grabber = new StubGrabber(frames);
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(
+            grabber, new StubImageGroupFinder(List.of()), 0.5);
+
+        List<VideoResult> results = finder.findCentroids();
+
+        for (int i = 1; i < results.size(); i++) {
+            double spacing = results.get(i).timestamp() - results.get(i - 1).timestamp();
+            assertTrue(spacing >= 0.5 - 1e-9, "rows " + (i - 1) + " and " + i + " are " + spacing + " apart");
+        }
+    }
+
+    // The next target counts from the frame that was sampled, not from the old target, so a frame
+    // that arrives late shifts the later samples by its lateness
+    @Test
+    void lateFrame_shiftsTheNextTarget() {
+        StubGrabber grabber = new StubGrabber(List.of(
+            new FrameData(image, 0.0),
+            new FrameData(image, 0.52),
+            new FrameData(image, 1.0),
+            new FrameData(image, 1.03)
+        ));
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(
+            grabber, new StubImageGroupFinder(List.of()), 0.5);
+
+        List<VideoResult> results = finder.findCentroids();
+
+        assertEquals(List.of(0.0, 0.52, 1.03), results.stream().map(VideoResult::timestamp).toList());
     }
 
     // Frames that are not sampled are skipped, never converted by nextFrame()

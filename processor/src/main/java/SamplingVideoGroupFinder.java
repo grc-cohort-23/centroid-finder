@@ -34,10 +34,10 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
      * Finds the largest centroid in each sampled frame of the video.
      *
      * Walks the video's frames in order, processing a frame once its timestamp is greater
-     * than or equal to the next sampling target, then advances the target by
-     * intervalSeconds. The target advances relative to itself rather than to the frame's
-     * actual timestamp, so sampling stays close to even intervals even when frame
-     * timestamps have gaps.
+     * than or equal to the next sampling target. After a processed frame the target becomes that
+     * frame's own timestamp plus intervalSeconds, so two rows are never closer together than
+     * intervalSeconds and a gap in the timestamps produces one row, not a burst. The cost is
+     * that a frame arriving slightly late shifts all later samples by that lateness.
      *
      * @return a list of VideoResult, one per sampled frame, in the order the frames occur
      */
@@ -59,7 +59,11 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
             Coordinate centroid = groups.isEmpty() ? new Coordinate(-1, -1) : groups.get(0).centroid();
             results.add(new VideoResult(current.timestamp(), centroid));
 
-            target += intervalSeconds;
+            // The next row is at least intervalSeconds after this one. Counting from the frame's
+            // own timestamp (not from the old target) means a gap in the timestamps gives one
+            // row, not a burst of rows until the target catches up. For frames that arrive on
+            // schedule this is the same as before.
+            target = current.timestamp() + intervalSeconds;
         }
 
         return results;
