@@ -20,35 +20,15 @@ public class EuclideanColorDistance implements ColorDistanceFinder {
     @Override
     public double distance(int colorA, int colorB) {
 
-        int [] color1 = hexToRgb(colorA);
-        int [] color2 = hexToRgb(colorB);
-
-        int r1 = color1[0];
-        int g1 = color1[1];
-        int b1 = color1[2];
-
-
-        int r2 = color2[0];
-        int g2 = color2[1];
-        int b2 = color2[2];
-
-        double deltaR = r2 - r1;
-        double deltaG = g2 - g1;
-        double deltaB = b2 - b1;
+        // Pull each channel straight out of the packed int. This runs once per pixel, so it
+        // avoids creating Color objects and arrays. The alpha byte is ignored by the masks.
+        double deltaR = ((colorB >> 16) & 0xFF) - ((colorA >> 16) & 0xFF);
+        double deltaG = ((colorB >> 8) & 0xFF) - ((colorA >> 8) & 0xFF);
+        double deltaB = (colorB & 0xFF) - (colorA & 0xFF);
 
         //Distance formula: sqrt((r1 - r2)^2 + (g1 - g2)^2 + (b1 - b2)^2)
         double euclideanColorDistance = Math.sqrt((deltaR * deltaR) + (deltaG * deltaG) + (deltaB * deltaB));
         
         return euclideanColorDistance;
-    }
-
-    private int[] hexToRgb(int color) {
-        java.awt.Color rgb = new java.awt.Color(color);
-
-        return new int[] {
-            rgb.getRed(),
-            rgb.getGreen(),
-            rgb.getBlue()
-        };
     }
 }

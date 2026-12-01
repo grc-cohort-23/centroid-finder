@@ -44,4 +44,25 @@ public class EuclideanColorDistanceTest {
     void greenBorrowCase_doesNotBleedIntoNeighboringChannel() {
         assertEquals(Math.sqrt(65026), finder.distance(0x00FF00, 0x010000), DELTA);
     }
+
+    // The alpha byte of an ARGB int is ignored, as it was before
+    @Test
+    void alphaByte_isIgnored() {
+        assertEquals(finder.distance(0x102030, 0x405060), finder.distance(0xFF102030, 0x80405060), DELTA);
+    }
+
+    // The packed-int math matches the old java.awt.Color based math across a spread of colors
+    @Test
+    void matchesColorObjectMath_acrossManyColors() {
+        for (int a = 0; a <= 0xFFFFFF; a += 0x0F1E2D) {
+            for (int b = 0x0B0C0D; b <= 0xFFFFFF; b += 0x1A2B3C) {
+                java.awt.Color ca = new java.awt.Color(a);
+                java.awt.Color cb = new java.awt.Color(b);
+                double dr = cb.getRed() - ca.getRed();
+                double dg = cb.getGreen() - ca.getGreen();
+                double db = cb.getBlue() - ca.getBlue();
+                assertEquals(Math.sqrt(dr * dr + dg * dg + db * db), finder.distance(a, b), 0.0);
+            }
+        }
+    }
 }
