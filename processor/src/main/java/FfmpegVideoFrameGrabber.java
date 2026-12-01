@@ -83,16 +83,49 @@ public class FfmpegVideoFrameGrabber implements VideoFrameGrabber, AutoCloseable
         // FFmpeg reports timestamps in microseconds, so convert to seconds.
         double timestamp = lookaheadFrame.timestamp / 1_000_000.0;
 
+        advance();
+
+        return new FrameData(image, timestamp);
+    }
+
+    /**
+     * Returns the timestamp in seconds of the next frame without converting it to an image.
+     *
+     * @return the timestamp of the next frame, in seconds
+     * @throws NoSuchElementException if there is no next frame available
+     */
+    @Override
+    public double peekTimestamp() {
+        if (!hasNext()) {
+            throw new NoSuchElementException("No more frames in video");
+        }
+        return lookaheadFrame.timestamp / 1_000_000.0;
+    }
+
+    /**
+     * Moves past the next frame without converting it to a BufferedImage, which skips the
+     * pixel copy that nextFrame() does.
+     *
+     * @throws NoSuchElementException if there is no next frame available
+     * @throws UncheckedIOException if the underlying grabber fails to read the following frame
+     */
+    @Override
+    public void skipFrame() {
+        if (!hasNext()) {
+            throw new NoSuchElementException("No more frames in video");
+        }
+        advance();
+    }
+
+    private void advance() {
         try {
             lookaheadFrame = grabber.grabImage();
         } catch (FrameGrabber.Exception e) {
-            // FrameGrabber.Exception is a checked IOException, but nextFrame() is defined by
-            // the VideoFrameGrabber interface without a throws clause, so wrap it in the
-            // standard unchecked wrapper for I/O failures.
+            // FrameGrabber.Exception is a checked IOException, but the VideoFrameGrabber
+            // interface has no throws clause, so wrap it in the standard unchecked wrapper
+            // for I/O failures.
             throw new UncheckedIOException("Failed to read next frame", e);
         }
-
-        return new FrameData(image, timestamp);
     }
 
     /**

@@ -47,10 +47,12 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
         double target = 0.0;
 
         while (grabber.hasNext()) {
-            FrameData current = grabber.nextFrame();
-            if (current.timestamp() < target) {
+            // Check the timestamp first so frames we skip are never converted to images.
+            if (grabber.peekTimestamp() < target) {
+                grabber.skipFrame();
                 continue;
             }
+            FrameData current = grabber.nextFrame();
 
             List<Group> groups = imageGroupFinder.findConnectedGroups(current.frame());
 
