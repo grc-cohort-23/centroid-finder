@@ -1,3 +1,7 @@
+/**
+ * A ColorDistanceFinder that measures how far apart two colors are as the straight-line
+ * (Euclidean) distance between them in RGB space.
+ */
 public class EuclideanColorDistance implements ColorDistanceFinder {
     /**
      * Returns the euclidean color distance between two hex RGB colors.

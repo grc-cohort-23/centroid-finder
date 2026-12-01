@@ -4,6 +4,13 @@ import java.util.Deque;
 import java.util.ArrayDeque;
 import java.util.Collections;
 
+/**
+ * The BinaryGroupFinder used by the app. It scans the image row by row and, from each unvisited
+ * 1, collects its group with a FIFO queue (removeFirst), which makes the search breadth-first
+ * (BFS), not depth-first, despite the "Dfs" in the name and in findGroupDfs. Both orders find
+ * the same groups, and the name is kept so tests and callers do not change. Pixels connect
+ * vertically and horizontally only. Groups come back sorted largest first.
+ */
 public class DfsBinaryGroupFinder implements BinaryGroupFinder {
    /**
     * Finds connected pixel groups of 1s in an integer array representing a binary image.

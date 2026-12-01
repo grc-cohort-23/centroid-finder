@@ -19,8 +19,8 @@ public interface ImageBinarizer {
      * Converts a binary 2D array into a BufferedImage.
      * Each element in the array should be either 0 (black) or 1 (white).
      * 
-     * Black pixels should be represented as x000000 and white pixels should be
-     * represented as xFFFFFF.
+     * Black pixels should be represented as 0x000000 and white pixels should be
+     * represented as 0xFFFFFF.
      *
      * @param image a 2D binary array where 1 represents white and 0 represents black
      * @return a BufferedImage representation of the binary array

@@ -1,6 +1,10 @@
 import java.util.List;
 import java.awt.image.BufferedImage;
 
+/**
+ * Finds the connected groups of matching pixels in an image and reports each group's size and
+ * centroid, largest first.
+ */
 public interface ImageGroupFinder {
     /**
      * Finds connected groups in an image.
