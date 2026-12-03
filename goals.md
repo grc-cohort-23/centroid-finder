@@ -9,7 +9,7 @@ Goal: how many seconds that color appear (front end shows up), processing histor
 - Display how many sampled seconds the selected color was detected and the percentage of sampled frames in which it appeared.
 
 ** DONE**
-- Keep a history of processed videos and allow users to access previous CSV results. 
+- Keep a history of processed videos and allow users to access previous CSV results. >> CSV result caching 
 
 
 Stretch: real-time tracking of multiple colors/ video tracking of multiple colors 
