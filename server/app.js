@@ -9,7 +9,7 @@
 import express from 'express';
 import { config } from './config.js';
 import { createFileJobStore } from './lib/jobStore.js';
-import { createOptionalAuth } from './lib/auth.js';
+import { createSessionMiddleware } from './lib/session.js';
 import videosRouter from './routes/videos.js';
 import thumbnailRouter from './routes/thumbnail.js';
 import { createProcessRouter } from './routes/process.js';
@@ -18,10 +18,10 @@ import { createJobsRouter } from './routes/jobs.js';
 import { createMetadataRouter } from './routes/metadata.js';
 
 /**
- * @param {{ store?: object, verifyToken?: Function }} [opts]
+ * @param {{ store?: object }} [opts]
  * @returns {import('express').Express}
  */
-export function createApp({ store, verifyToken } = {}) {
+export function createApp({ store } = {}) {
   const jobStore = store || createFileJobStore({ jobsDir: config.jobsDir });
   const app = express();
 
@@ -29,10 +29,8 @@ export function createApp({ store, verifyToken } = {}) {
   app.use('/videos', express.static(config.videosDir));
   app.use('/results', express.static(config.resultsDir));
 
-  // Always mount auth so req.user is available on every route.
-  // When no verifyToken is provided, every request is treated as a guest.
-  const noVerify = async () => { throw new Error('no verifyToken configured'); };
-  app.use(createOptionalAuth({ verifyToken: verifyToken || noVerify }));
+  // Give every browser an anonymous `sid` cookie so jobs can be kept per session.
+  app.use(createSessionMiddleware({ secure: config.secureCookies }));
 
   app.use(videosRouter);
   app.use(thumbnailRouter);

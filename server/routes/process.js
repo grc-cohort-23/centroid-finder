@@ -76,7 +76,7 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
         video: filename,
         targetColor,
         threshold,
-        userId: req.user?.id ?? null,
+        sessionId: req.sessionId,
         createdAt: new Date().toISOString(),
       });
 
@@ -113,6 +113,8 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
    * GET /process/:jobId/status
    *
    * Returns the current state of a job created by POST /process.
+   * Only the session that started the job can read it; anyone else gets the
+   * same 404 as an unknown id, so job ids do not leak.
    *
    * @param {import('express').Request}  req
    * @param {import('express').Response} res
@@ -124,7 +126,7 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
   router.get('/process/:jobId/status', async (req, res) => {
     try {
       const job = await store.getJob(req.params.jobId);
-      if (!job) return res.status(404).json({ error: 'Job ID not found' });
+      if (!job || job.sessionId !== req.sessionId) return res.status(404).json({ error: 'Job ID not found' });
 
       if (job.status === 'done') return res.json({ status: 'done', result: job.result });
       if (job.status === 'error') return res.json({ status: 'error', error: job.error });

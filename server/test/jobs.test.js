@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
 
@@ -11,8 +11,6 @@ const resultsDir = await mkdtemp(path.join(tmpdir(), 'cf-jobs-test-results-'));
 process.env.VIDEOS_DIR = videosDir;
 process.env.JOBS_DIR = jobsDir;
 process.env.RESULTS_DIR = resultsDir;
-delete process.env.SUPABASE_URL;
-delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const { createApp } = await import('../app.js');
 const { default: supertest } = await import('supertest');
@@ -28,109 +26,88 @@ after(async () => {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const makeVerify = (user) => async () => user;
-
 const BASE = '00000000-0000-4000-8000-00000000000';
+const SESSION_A = '11111111-1111-4111-8111-111111111111';
+const SESSION_B = '22222222-2222-4222-8222-222222222222';
 
-async function seedJob(store, jobId, userId, createdAt) {
+/** Saves a finished job that belongs to the given session. */
+async function seedJob(store, jobId, sessionId, createdAt) {
   await store.saveJob({
     jobId,
     status: 'done',
     video: 'clip.mp4',
     targetColor: 'ff0000',
     threshold: '50',
-    userId,
+    sessionId,
     createdAt,
     result: `/results/${jobId}.csv`,
   });
+}
+
+/** Calls GET /api/jobs as the browser that holds the given sid cookie. */
+function getJobsAs(app, sessionId) {
+  return supertest(app).get('/api/jobs').set('Cookie', `sid=${sessionId}`);
 }
 
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
-test('GET /api/jobs returns 401 for a guest (no token)', async () => {
-  const store = createFileJobStore({ jobsDir });
-  const app = createApp({ store });
+test('GET /api/jobs gives a new visitor 200, an empty list and a sid cookie', async () => {
+  const app = createApp({ store: createFileJobStore({ jobsDir }) });
   const res = await supertest(app).get('/api/jobs');
-  assert.equal(res.status, 401);
-  assert.equal(res.body.error, 'Sign in to see saved jobs');
-});
-
-test('GET /api/jobs returns 401 with the exact error message', async () => {
-  const store = createFileJobStore({ jobsDir });
-  const app = createApp({ store });
-  const res = await supertest(app).get('/api/jobs');
-  assert.equal(res.body.error, 'Sign in to see saved jobs');
-});
-
-test('GET /api/jobs returns empty array when user has no jobs', async () => {
-  const store = createFileJobStore({ jobsDir });
-  const user = { id: 'user-no-jobs', email: 'x@test.com' };
-  const app = createApp({ store, verifyToken: makeVerify(user) });
-
-  const res = await supertest(app)
-    .get('/api/jobs')
-    .set('Authorization', 'Bearer validtoken');
-
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, []);
+  const cookie = res.headers['set-cookie']?.[0] ?? '';
+  assert.match(cookie, /^sid=[0-9a-f-]{36}/);
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Lax/);
 });
 
-test('GET /api/jobs returns the user\'s jobs newest first', async () => {
+test("GET /api/jobs returns the session's jobs newest first", async () => {
   const store = createFileJobStore({ jobsDir });
-  const user = { id: 'user-with-jobs', email: 'y@test.com' };
-  const app = createApp({ store, verifyToken: makeVerify(user) });
-
+  const app = createApp({ store });
   const idA = `${BASE}A`;
   const idB = `${BASE}B`;
-  await seedJob(store, idA, user.id, '2026-01-01T00:00:00.000Z');
-  await seedJob(store, idB, user.id, '2026-01-01T00:01:00.000Z');
+  await seedJob(store, idA, SESSION_A, '2026-01-01T00:00:00.000Z');
+  await seedJob(store, idB, SESSION_A, '2026-01-01T00:01:00.000Z');
 
-  const res = await supertest(app)
-    .get('/api/jobs')
-    .set('Authorization', 'Bearer validtoken');
-
+  const res = await getJobsAs(app, SESSION_A);
   assert.equal(res.status, 200);
   const ids = res.body.map((j) => j.jobId);
   assert.ok(ids.indexOf(idB) < ids.indexOf(idA), 'newer job should come first');
 });
 
-test('GET /api/jobs user A cannot see user B\'s jobs', async () => {
+test("GET /api/jobs does not show another session's jobs", async () => {
   const store = createFileJobStore({ jobsDir });
-  const userA = { id: 'user-a-isolation', email: 'a@test.com' };
-  const userB = { id: 'user-b-isolation', email: 'b@test.com' };
-  const app = createApp({ store, verifyToken: makeVerify(userA) });
-
+  const app = createApp({ store });
   const idB = `${BASE}C`;
-  await seedJob(store, idB, userB.id, '2026-01-01T00:02:00.000Z');
+  await seedJob(store, idB, SESSION_B, '2026-01-01T00:02:00.000Z');
 
-  const res = await supertest(app)
-    .get('/api/jobs')
-    .set('Authorization', 'Bearer validtoken');
-
+  const res = await getJobsAs(app, SESSION_A);
   assert.equal(res.status, 200);
-  const ids = res.body.map((j) => j.jobId);
-  assert.equal(ids.includes(idB), false, 'user A must not see user B\'s job');
+  assert.equal(res.body.map((j) => j.jobId).includes(idB), false);
 });
 
-test('GET /api/jobs returns 200 with only the signed-in user\'s jobs', async () => {
+test("GET /api/jobs shows only the caller's own jobs when both sessions have some", async () => {
   const store = createFileJobStore({ jobsDir });
-  const userA = { id: 'user-a-own', email: 'a2@test.com' };
-  const userB = { id: 'user-b-own', email: 'b2@test.com' };
-  const app = createApp({ store, verifyToken: makeVerify(userA) });
-
+  const app = createApp({ store });
   const idA = `${BASE}D`;
   const idB = `${BASE}E`;
-  await seedJob(store, idA, userA.id, '2026-01-01T00:03:00.000Z');
-  await seedJob(store, idB, userB.id, '2026-01-01T00:04:00.000Z');
+  await seedJob(store, idA, SESSION_A, '2026-01-01T00:03:00.000Z');
+  await seedJob(store, idB, SESSION_B, '2026-01-01T00:04:00.000Z');
 
-  const res = await supertest(app)
-    .get('/api/jobs')
-    .set('Authorization', 'Bearer validtoken');
+  const ids = (await getJobsAs(app, SESSION_A)).body.map((j) => j.jobId);
+  assert.ok(ids.includes(idA));
+  assert.equal(ids.includes(idB), false);
+});
 
-  assert.equal(res.status, 200);
-  const ids = res.body.map((j) => j.jobId);
-  assert.ok(ids.includes(idA), 'user A sees their own job');
-  assert.equal(ids.includes(idB), false, 'user A does not see user B\'s job');
+test('GET /api/jobs ignores old jobs saved without a sessionId', async () => {
+  const store = createFileJobStore({ jobsDir });
+  const app = createApp({ store });
+  const idOld = `${BASE}F`;
+  await seedJob(store, idOld, undefined, '2026-01-01T00:05:00.000Z');
+
+  const ids = (await getJobsAs(app, SESSION_A)).body.map((j) => j.jobId);
+  assert.equal(ids.includes(idOld), false);
 });

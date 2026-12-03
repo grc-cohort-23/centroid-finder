@@ -59,10 +59,13 @@ export function createFileJobStore({ jobsDir }) {
   /**
    * Lists jobs, newest first.
    *
-   * @param {{ userId?: string|null, limit?: number }} [opts]
+   * When `sessionId` is given, only that session's jobs are returned. Old job
+   * files saved without a `sessionId` match no session.
+   *
+   * @param {{ sessionId?: string, limit?: number }} [opts]
    * @returns {Promise<object[]>}
    */
-  async function listJobs({ userId, limit = 100 } = {}) {
+  async function listJobs({ sessionId, limit = 100 } = {}) {
     let files;
     try {
       files = await readdir(jobsDir);
@@ -74,7 +77,7 @@ export function createFileJobStore({ jobsDir }) {
       if (!f.endsWith('.json')) continue;
       try {
         const job = JSON.parse(await readFile(path.join(jobsDir, f), 'utf8'));
-        if (userId === undefined || job.userId === userId) {
+        if (sessionId === undefined || job.sessionId === sessionId) {
           jobs.push(job);
         }
       } catch {
