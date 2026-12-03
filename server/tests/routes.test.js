@@ -259,6 +259,61 @@ test.each(["0", "442"])(
     expect(first.body.jobId).not.toBe(second.body.jobId);
   });
 
+    // ---------- sampling interval ----------
+
+  test("uses one frame per second when no interval is given", async () => {
+    const res = await request(buildApp())
+      .post("/process/ensantina.mp4")
+      .query({ targetColor: "5C0005", threshold: "80" });
+
+    expect(res.status).toBe(202);
+    expect(processorCalls[0].args.interval).toBe(1);
+  });
+
+  test.each([
+    ["0.5", 0.5],
+    ["2", 2],
+    ["0.1", 0.1],
+    ["60", 60],
+  ])("passes interval %s to the JAR", async (interval, expected) => {
+    const res = await request(buildApp())
+      .post("/process/ensantina.mp4")
+      .query({ targetColor: "5C0005", threshold: "80", interval });
+
+    expect(res.status).toBe(202);
+    expect(processorCalls[0].args.interval).toBe(expected);
+  });
+
+  test("saves the interval with the job", async () => {
+    const res = await request(buildApp())
+      .post("/process/ensantina.mp4")
+      .query({ targetColor: "5C0005", threshold: "80", interval: "0.5" });
+
+    const job = await jobStore.find(res.body.jobId);
+    expect(job.interval).toBe(0.5);
+  });
+
+  test.each(["0", "0.05", "60.5", "-1", "abc", "1e3", ".5", "NaN", ""])(
+    "returns 400 for a bad interval: %s",
+    async (interval) => {
+      const res = await request(buildApp())
+        .post("/process/ensantina.mp4")
+        .query({ targetColor: "5C0005", threshold: "80", interval });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "interval must be a number of seconds between 0.1 and 60." });
+      expect(processorCalls).toHaveLength(0);
+    }
+  );
+
+  test("returns 400 when interval is given twice", async () => {
+    const res = await request(buildApp())
+      .post("/process/ensantina.mp4?targetColor=5C0005&threshold=80&interval=1&interval=2");
+
+    expect(res.status).toBe(400);
+    expect(processorCalls).toHaveLength(0);
+  });
+
   test("returns 400 when targetColor is missing", async () => {
     const res = await request(buildApp()).post("/process/ensantina.mp4").query({ threshold: "80" });
 

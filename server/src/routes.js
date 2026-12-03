@@ -27,6 +27,18 @@ const WHOLE_NUMBER = /^\d+$/;
 const MAX_THRESHOLD = 442;
 const UUID = /^[0-9a-fA-F-]{36}$/;
 
+
+/*
+ * Sampling interval: seconds between the frames the JAR checks.
+ * Optional; one frame per second when it isn't given.
+ * Same limits as ArgumentParser.java, so the server rejects bad values
+ * before starting Java.
+ */
+const DEFAULT_INTERVAL = 1;
+const MIN_INTERVAL = 0.1;
+const MAX_INTERVAL = 60;
+const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
+
 function isValidVideoFilename(filename) {
   return (
     typeof filename === "string" &&
@@ -105,8 +117,7 @@ function createRoutes({
   // Process a video or reuse an existing CSV.
   router.post("/process/:filename", async (req, res) => {
     const filename = req.params.filename;
-    const { targetColor, threshold } = req.query;
-
+    const { targetColor, threshold, interval } = req.query;
     if (!isValidVideoFilename(filename)) {
       return res.status(400).json({
         error: "Invalid video filename.",
@@ -141,8 +152,22 @@ function createRoutes({
       });
     }
 
-    const color = targetColor.replace(/^#/, "");
+    if (
+      interval !== undefined &&
+      (typeof interval !== "string" ||
+        !DECIMAL_NUMBER.test(interval) ||
+        Number(interval) < MIN_INTERVAL ||
+        Number(interval) > MAX_INTERVAL)
+    ) {
+      return res.status(400).json({
+        error:
+          "interval must be a number of seconds between 0.1 and 60.",
+      });
+    }
 
+    const color = targetColor.replace(/^#/, "");
+    const sampleSeconds =
+      interval === undefined ? DEFAULT_INTERVAL : Number(interval);
     const videoPath = path.join(
       videosDir,
       filename
@@ -171,6 +196,7 @@ function createRoutes({
         videoPath,
         targetColor: color,
         threshold,
+        interval: sampleSeconds,
       });
 
       // Check whether a completed result already exists.
@@ -200,6 +226,7 @@ function createRoutes({
         video: filename,
         targetColor: color,
         threshold: Number(threshold),
+        interval: sampleSeconds,
         cacheKey,
         result: `/results/${resultName}`,
       });
@@ -213,6 +240,7 @@ function createRoutes({
           ),
           targetColor: color,
           threshold,
+          interval: sampleSeconds,
           logPath: jobStore.logFileFor(jobId),
         },
         (error) => {

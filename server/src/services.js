@@ -86,8 +86,7 @@ class JobStore {
  * command is "java" in real use; tests pass a fake script instead.
  */
 function createProcessorRunner(jarPath, command = "java") {
-  return function runProcessor({ videoPath, resultPath, targetColor, threshold, logPath }, onFinish) {
-    // "exit" and "error" can both fire; only report once
+  return function runProcessor({ videoPath, resultPath, targetColor, threshold, interval = 1, logPath }, onFinish) {    // "exit" and "error" can both fire; only report once
     let finished = false;
     const finish = (error) => {
       if (finished) return;
@@ -101,8 +100,8 @@ function createProcessorRunner(jarPath, command = "java") {
       // The JAR writes its stderr straight into this file, so the reason
       // for a failure is kept even though the JAR runs on its own
       logFile = openSync(logPath, "w");
-      child = spawn(command, ["-jar", jarPath, videoPath, resultPath, targetColor, String(threshold)], {
-        detached: true,                          // runs on its own, separate from the server
+      // interval is the JAR's optional 5th argument: seconds between sampled frames
+      child = spawn(command, ["-jar", jarPath, videoPath, resultPath, targetColor, String(threshold), String(interval)], {        detached: true,                          // runs on its own, separate from the server
         stdio: ["ignore", "ignore", logFile],    // no input, ignore output, errors -> log file
       });
     } catch (err) {

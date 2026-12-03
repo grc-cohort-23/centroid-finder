@@ -48,12 +48,14 @@ afterEach(async () => {
 // Generate a cache key using the test video's settings.
 async function makeKey(
   targetColor = "5C0005",
-  threshold = 80
+  threshold = 80,
+  interval
 ) {
   return createCacheKey({
     videoPath,
     targetColor,
     threshold,
+    interval,
   });
 }
 
@@ -104,6 +106,18 @@ describe("Cache key generation", () => {
   test("changing threshold changes the key", async () => {
     expect(await makeKey("5C0005", 80)).not.toBe(
       await makeKey("5C0005", 100)
+    );
+  });
+
+    test("changing the sampling interval changes the key", async () => {
+    expect(await makeKey("5C0005", 80, 1)).not.toBe(
+      await makeKey("5C0005", 80, 0.5)
+    );
+  });
+
+  test("no interval means the same key as a 1 second interval", async () => {
+    expect(await makeKey("5C0005", 80)).toBe(
+      await makeKey("5C0005", 80, 1)
     );
   });
 

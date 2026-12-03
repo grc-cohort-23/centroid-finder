@@ -9,7 +9,12 @@ const { createReadStream } = require("fs");
 const { createHash } = require("crypto");
 const path = require("path");
 
-const CACHE_VERSION = 1;
+/*
+ * Bump this when the key's contents change, so results made under the
+ * old key format are never reused by mistake.
+ * Version 2 added the sampling interval.
+ */
+const CACHE_VERSION = 2;
 
 // Generate a SHA-256 hash of the video's contents.
 async function hashVideo(videoPath) {
@@ -27,6 +32,8 @@ async function createCacheKey({
   videoPath,
   targetColor,
   threshold,
+  interval = 1,
+
 }) {
   const videoHash = await hashVideo(videoPath);
 
@@ -38,6 +45,8 @@ async function createCacheKey({
       .replace(/^#/, "")
       .toLowerCase(),
     threshold: Number(threshold),
+    interval: Number(interval),
+
   };
 
   return createHash("sha256")
