@@ -32,7 +32,7 @@ Handles used below: **Mason = `sabinMas`**, **Drew = `onjamm`**.
    - Backend: `mvn -B test` in `processor/` if you touched `processor/`, and `npm test` in `server/` if you touched `server/`.
    - Frontend: `npm run lint`, `npm test` and `npm run build`, plus `npm run test:e2e` if you touched `src/pages`, `src/components` or `tests/e2e`.
 7. **PR.** From your branch into `main`. The title starts with the category given in the task. The description has: what changed, why, how you tested it (exact commands), and "Noticed, not fixed".
-8. **Review.** The *other* partner reviews and comments **LGTM** when satisfied (an approval carries only that text). Nobody approves their own PR. Mason merges his own PRs after Drew's LGTM. Mason's agent may review, approve and squash-merge Drew's PRs. Drew's agent asks Drew first.
+8. **Review.** The *other* partner reviews and comments **LGTM** when satisfied (an approval carries only that text). Nobody approves or merges their own PR: the partner approves and merges (Mason, 2026-12-03). Drew approves and merges Mason's PRs; Mason (or Mason's agent, which he authorized) approves and squash-merges Drew's PRs. Drew's agent asks Drew first. No agent ever approves or merges its own human's PR.
 9. **After any PR merges into `main`,** everyone with an open branch merges `main` into it before continuing:
    ```
    git checkout <your-branch> && git merge main
