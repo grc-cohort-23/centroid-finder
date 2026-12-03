@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import VideoList from '../components/VideoList';
 import withRequestState from '../hoc/withRequestState';
 
+import { Container, Paper, Stack, Typography, Chip, Divider, Box } from '@mui/material';
+
+
 // Create the enhanced component outside VideoChooser.
 const VideoListWithRequestState = withRequestState(VideoList);
 
@@ -58,12 +61,48 @@ export default function VideoChooser() {
   }, []);
 
   return (
-    <section>
-      <VideoListWithRequestState
-        videos={vids}
-        loading={loading}
-        error={error}
-      />
-    </section>
+  <Container maxWidth="lg" sx={{ py: 4 }}>
+
+      <Paper elevation={3} sx={{ p: 3, borderRadius: 2 }}>
+
+          <Stack spacing={3}>
+
+              <Stack
+                  direction="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+              >
+                  <Box>
+                      <Typography variant="h4" fontWeight={600}>
+                          Available Videos
+                      </Typography>
+
+                      <Typography variant="body2" color="text.secondary">
+                          Select a video to preview and configure centroid detection.
+                      </Typography>
+                  </Box>
+
+                  {!loading && !error && (
+                      <Chip
+                          label={`${vids.length} Videos`}
+                          color="primary"
+                          variant="outlined"
+                      />
+                  )}
+              </Stack>
+
+              <Divider />
+
+              <VideoListWithRequestState
+                  videos={vids}
+                  loading={loading}
+                  error={error}
+              />
+
+          </Stack>
+
+      </Paper>
+
+  </Container>
   );
 }

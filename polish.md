@@ -16,3 +16,7 @@
     - contact information and git repo links
 - site wide styling
 - light and dark theme (dark by default)
+- processor stats after video is processed. 
+    - file size
+    - elapsed time
+    - video format

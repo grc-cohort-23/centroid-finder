@@ -6,12 +6,16 @@ import ProcessingControls from '../components/ProcessingControls';
 import { useVideoProcessing } from '../hooks/useVideoProcessing';
 import JobStatus from '../components/JobStatus';
 import { Button } from '@mui/material';
+import { useButtonStateStore } from '../utils/useZustandStore';
+import { Link } from 'react-router-dom';
 export default function VideoPreview() {
-    const { filename } = useParams();
-    const [thumbnail, setThumbnail] = useState(null);
-    const [error, setError] = useState(null);
-    const [targetColor, setTargetColor] = useState('#ffffff');
-    const [threshold, setThreshold] = useState(50);
+
+  const { filename } = useParams();
+  const [thumbnail, setThumbnail] = useState(null);
+  const [error, setError] = useState(null);
+  const [targetColor, setTargetColor] = useState('#ffffff');
+  const [threshold, setThreshold] = useState(50);
+  const buttonState = useButtonStateStore((state) => state.processingState);
 
   // Fetch the selected video's thumbnail.
   useEffect(() => {
@@ -57,18 +61,22 @@ export default function VideoPreview() {
         };
     }, [filename]);
 
-    const { submitVideo,
-        isSubmitting,
-        jobId,
-        jobStatus,
-        csvUrl,
-        processError
-    } = useVideoProcessing(filename);
+    const { submitVideo, jobId, jobStatus, csvUrl, processError } = useVideoProcessing(filename);
 
+  // helper to log the state of button so i can make the button display correct processing state
+  useEffect(() => {
+      console.log("JobStatus:", jobStatus);
+  }, [jobStatus]);
 
   return (
     <div>
-
+      <Button
+        component={Link}
+        to="/videos"
+        variant="outlined"
+      >
+        Available Videos
+      </Button>
 
       <h2>Preview: {filename}</h2>
 
@@ -94,12 +102,10 @@ export default function VideoPreview() {
             variant="contained"
             size="large"
             onClick={() => submitVideo(targetColor, threshold)}
-            disabled={isSubmitting || !thumbnail}
+            disabled={jobStatus !==null}
             sx={{ mt: 3, mb: 2 }}
           >
-            {isSubmitting
-              ? 'Submitting...'
-              : 'Process Video with These Settings'}
+            {buttonState === null ? "process with these settings" : buttonState}
           </Button>
             <JobStatus
                 jobId={jobId}

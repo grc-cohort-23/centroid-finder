@@ -1,11 +1,6 @@
 
-import {
-  Paper,
-  Stack,
-  Typography,
-  Slider
-} from '@mui/material';
-import {useColorStore} from '../utils/useColorStore.js';
+import { Paper, Stack, Typography, Slider } from '@mui/material';
+import {useColorStore} from '../utils/useZustandStore.js';
 
 export default function ProcessingControls({
   targetColor,

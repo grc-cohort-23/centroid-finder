@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react';
+import { useButtonStateStore } from '../utils/useZustandStore';
 
 const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
@@ -11,6 +12,7 @@ export function useVideoProcessing(filename) {
   const [processError, setProcessError] = useState(null);
 
   const submitControllerRef = useRef(null);
+  const changeProcessingState = useButtonStateStore( (state) => state.changeProcessingState );
 
   // Clear previous job state when selecting a different video.
   useEffect(() => {
@@ -90,6 +92,7 @@ export function useVideoProcessing(filename) {
     let stopped = false;
 
     async function checkJobStatus() {
+
       try {
         const response = await fetch(
           `${API_URL}/process/${encodeURIComponent(jobId)}/status`,
@@ -111,11 +114,15 @@ export function useVideoProcessing(filename) {
             }
 
             setJobStatus('completed');
+            changeProcessingState('completed');
+
             setCsvUrl(new URL(data.csvUrl, `${API_URL}/`).href);
             break;
 
           case 'failed':
             setJobStatus('failed');
+            changeProcessingState('failed');
+
             setProcessError(
               data.error || 'Video processing failed'
             );
@@ -123,6 +130,7 @@ export function useVideoProcessing(filename) {
 
           case 'processing':
             setJobStatus('processing');
+            changeProcessingState('processing');
 
             timeoutId = setTimeout(checkJobStatus, 2000);
             break;
@@ -130,10 +138,11 @@ export function useVideoProcessing(filename) {
           default:
             throw new Error('Unknown job status');
         }
-
       } catch (error) {
         if (!stopped && !controller.signal.aborted) {
           setJobStatus('failed');
+          changeProcessingState('failed');
+
           setProcessError(error.message);
         }
       }

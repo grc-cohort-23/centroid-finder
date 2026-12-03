@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { binarizeImage } from '../utils/imageProcessing';
 import { findConnectedGroups } from '../utils/groupFinder';
-import { useColorStore } from '../utils/useColorStore';
+import { useColorStore } from '../utils/useZustandStore';
 
 
 
