@@ -58,7 +58,7 @@ public class ArgumentParserTest {
      @Test
     public void testTooManyArgs() {
         assertThrows(IllegalArgumentException.class,
-            () -> parser.parse(new String[] {"a.mp4", "out.csv", "FFA200", "10", "extra"}));
+            () -> parser.parse(new String[] {"a.mp4", "out.csv", "FFA200", "10", "1", "extra"}));
     }
 
     @Test
@@ -137,6 +137,56 @@ public class ArgumentParserTest {
                 () -> parser.parse(new String[] {directory.toString(), "out.csv", "FFA200", "10"}));
         } finally {
             Files.deleteIfExists(directory);
+        }
+    }
+    // ---------- sampling interval (optional 5th argument) ----------
+
+    @Test
+    public void testSampleSecondsDefaultsToOneSecond() throws IOException {
+        VideoProcessorArgs args = parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10"});
+        assertEquals(1.0, args.sampleSeconds(), 0.0);
+    }
+
+    @Test
+    public void testWholeNumberSampleSeconds() throws IOException {
+        VideoProcessorArgs args = parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10", "2"});
+        assertEquals(2.0, args.sampleSeconds(), 0.0);
+    }
+
+    @Test
+    public void testDecimalSampleSeconds() throws IOException {
+        VideoProcessorArgs args = parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10", "0.5"});
+        assertEquals(0.5, args.sampleSeconds(), 0.0);
+    }
+
+    @Test
+    public void testSampleSecondsBoundariesAllowed() throws IOException {
+        assertEquals(0.1, parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10", "0.1"}).sampleSeconds(), 0.0);
+        assertEquals(60.0, parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10", "60"}).sampleSeconds(), 0.0);
+    }
+
+    @Test
+    public void testSampleSecondsTooSmall() throws IOException {
+        String video = existingFile();
+        assertThrows(IllegalArgumentException.class,
+            () -> parser.parse(new String[] {video, "out.csv", "FFA200", "10", "0"}));
+        assertThrows(IllegalArgumentException.class,
+            () -> parser.parse(new String[] {video, "out.csv", "FFA200", "10", "0.05"}));
+    }
+
+    @Test
+    public void testSampleSecondsTooLarge() throws IOException {
+        assertThrows(IllegalArgumentException.class,
+            () -> parser.parse(new String[] {existingFile(), "out.csv", "FFA200", "10", "60.5"}));
+    }
+
+    @Test
+    public void testSampleSecondsNotAPlainNumber() throws IOException {
+        String video = existingFile();
+        for (String bad : new String[] {"abc", "-1", "NaN", "Infinity", "1e3", ".5", ""}) {
+            assertThrows(IllegalArgumentException.class,
+                () -> parser.parse(new String[] {video, "out.csv", "FFA200", "10", bad}),
+                "should reject sample interval: " + bad);
         }
     }
 }
