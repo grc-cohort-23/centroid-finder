@@ -25,7 +25,7 @@ Handles used below: **Mason = `sabinMas`**, **Drew = `onjamm`**.
    git checkout -b <branch-name>
    ```
 2. **Only the files listed under "May touch".** No drive-by fixes, no reformatting other files, no renames. If you spot another problem, put it in the PR description under "Noticed, not fixed". A file that a task **creates** belongs to that task's owner for the rest of Wave 6, even inside the other person's folder (for example a new component in `src/components/`). The only planned handover is the stub pages in F-N1.
-3. **Dependencies.** Mason approved the free **Supabase** (database, sign-in) and **Vercel** (frontend hosting) route on 2026-11-25. That approves `@supabase/supabase-js` in `server/` (B-DB2) and in the frontend (F-A1), and nothing else. Mason also approved `multer` 2.x for uploads in `server/` (B-U1) on 2026-11-25, and said OpenCV may be added if a task really needs it (the Java processor already bundles it through JavaCV; if a task wants a new OpenCV dependency anywhere, say which artifact and why in the PR). Any other new dependency: say why in the PR and ask your human first.
+3. **Dependencies.** Mason approved `multer` 2.x for uploads in `server/` (B-U1) on 2026-11-25, and said OpenCV may be added if a task really needs it (the Java processor already bundles it through JavaCV; if a task wants a new OpenCV dependency anywhere, say which artifact and why in the PR). `@supabase/supabase-js` was removed on 2026-12-01 by Mason's decision; do not add it back. Any other new dependency: say why in the PR and ask your human first.
 4. **Contracts.** Every route, query parameter, status code and JSON shape that exists today stays exactly as it is. Wave 6 only adds what Section 2 lists. Changing Section 2 needs both humans to agree, and the same edit made to this section in both repos.
 5. **Commits.** Small and frequent, on your own branch. The `AI Used` prefix was a Wave 1 rule and is no longer required (Mason, 2026-11-25). Every commit still has your human as author and the other partner as a `Co-authored-by:` trailer (see CLAUDE.md section 1). Keep README changes in their own human-written commits (rule 13).
 6. **Before opening a PR.**
@@ -45,7 +45,7 @@ Handles used below: **Mason = `sabinMas`**, **Drew = `onjamm`**.
     - Rule 9 still applies: after any PR merges, merge `main` into your other open branches.
     Different repos can run at the same time. (Changed 2026-11-30 with both partners' agreement; it used to be one open branch per agent per repo.)
 11. **Never delete the branches the professor grades.** Backend: `main`, `server`, `video`, `video-agentic-approach`. Frontend: `main`, `onjamm-dev`, `sabinmas-dev`.
-12. **Secrets.** Supabase keys live only in `.env` files, which are gitignored. Share them through a password manager, never through chat, the pair relay, a commit or a PR. The **service-role key** is server-only and must never reach the frontend or any `VITE_` variable.
+12. **Secrets.** There are no secrets in the project now (the Supabase keys are gone). If a task ever needs one, keep it only in a gitignored `.env`, share it through a password manager, never through chat, the pair relay, a commit or a PR, and never put one in a `VITE_` variable.
 13. **README is human-written.** Our `polish.md` says the README must not be AI-written, because recruiters spot that style. For the two README tasks (B-D3, F-D1) the agent does **not** draft prose. It may run commands to check the README's steps, check links, and leave review comments. Commits to a README contain only human-written text.
 14. **Where new features land in the PR title.** New features use the `Other:` prefix (Mason confirmed, decision D1). Their branch prefix is `other/` (as used below) or `feature/`.
 
@@ -82,11 +82,14 @@ Not assigned (backlog, Section 8): live stream + live stats, AI real-time readin
 
 Everything under `/api` is already proxied by the frontend's `vite.config.js`, so **no proxy change is needed** and `vite.config.js` is not touched by any feature task.
 
-### Sign-in header (optional everywhere)
+### Anonymous session cookie (replaces the sign-in header, 2026-12-01)
 
-- The frontend sends `Authorization: Bearer <Supabase access token>` when the user is signed in. Guests send nothing and everything keeps working.
-- The server sets `req.user = { id, email }` when the token is valid. A missing header means guest. A present but invalid or expired token gets `401 { "error": "Invalid or expired sign-in" }`.
-- When a signed-in user starts a job, the job is saved with their user id.
+There are no accounts. The old `Authorization: Bearer` header is gone.
+
+- On a browser's first request the server sets a cookie `sid` holding a random UUID: HttpOnly, SameSite=Lax, Path=/, Max-Age 30 days, and Secure only when `NODE_ENV=production`. Every request gets `req.sessionId`. A `sid` that is not a well-formed UUID is replaced.
+- The frontend keeps using relative URLs, so the Vite proxy keeps the cookie same-origin. It sends nothing extra.
+- Jobs are saved in the file job store with a `sessionId`. `GET /api/jobs` returns only the caller's session's jobs. `GET /process/:jobId/status` returns `404 { "error": "Job ID not found" }` for a job that belongs to another session, the same as for an unknown id.
+- Old job files saved without a `sessionId` match no session.
 
 ### New routes
 
@@ -94,7 +97,7 @@ Everything under `/api` is already proxied by the frontend's `vite.config.js`, s
 |---|---|---|---|
 | POST | `/api/videos` (multipart form, one file in the field `video`) | 201 `{ "filename": "<stored name>" }` | 400 no file or extension not allowed, 413 too large, 500 |
 | GET | `/api/videos/:filename/metadata` | 200 `VideoMetadata` (below) | 400 bad name, 404 `Video not found`, 500 ffprobe failed |
-| GET | `/api/jobs` | 200 array of `JobSummary` (below), newest first, at most 100, only the signed-in user's | 401 `Sign in to see saved jobs` (guests), 500 |
+| GET | `/api/jobs` | 200 array of the session's jobs (shape below), newest first, at most 100. A new visitor gets `[]`. | 500 |
 | POST | `/process/:filename?...` (existing) | adds **429** `Too many jobs running, try again shortly` when the cap in B-S2 is reached | existing codes unchanged |
 
 The stored filename is the sanitized original name. If it already exists, the server adds a suffix, so an upload never overwrites a video. The response tells the frontend which name was used.
@@ -122,7 +125,7 @@ JobSummary = {
 }
 ```
 
-### Jobs table (Supabase Postgres), built in B-DB2
+### Jobs table (Supabase Postgres), built in B-DB2 (Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md. Jobs now live in the file store.)
 
 `jobs(id uuid primary key, user_id uuid null references auth.users, filename text not null, target_color text not null, threshold int not null, status text not null check (status in ('processing','done','error')), result text null, error text null, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`. The server talks to it with the service-role key and always filters by the verified user id. Row level security is switched on as a second layer: users may read only their own rows.
 
@@ -172,6 +175,8 @@ Drew's server tasks all touch `server/app.js`, so two of them are never open tog
 **You must NOT touch:** `server/**`, `.github/**`, `README.md`, `.env.example`, `Dockerfile`, `docs/**` (except `docs/planning/**`).
 
 ### S-0: Set up the Supabase project (manual, no code)
+
+> **Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md.**
 
 - **Priority:** P1 (the jobs table and sign-in need it). **Owner:** Mason. **Depends on:** decision D9.
 - **Stage 1** (do first): create a free Supabase project. Turn on email + password sign-in. Copy the project URL, the anon key and the service-role key. Put them in your local `.env` files (backend: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Give Drew the same values through a password manager.
@@ -288,6 +293,8 @@ Every task: JSDoc on every exported function and every route handler (CLAUDE.md 
 
 ### B-DB2: Supabase job store
 
+> **Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md.**
+
 - **Category / PR title:** `Other: jobs are stored in a Supabase database`
 - **Priority:** P1. **Branch:** `other/supabase-job-store`. **Depends on:** B-DB1 merged. S-0 stage 1 for the live check.
 - **May touch:** new `server/lib/supabaseJobStore.js`, `server/config.js`, `server/index.js` (pick the store from the environment), `server/package.json` and `package-lock.json` (add `@supabase/supabase-js` only), `.env.example`, new `docs/supabase-schema.sql`, new `server/test/supabaseJobStore.test.js`.
@@ -298,6 +305,8 @@ Every task: JSDoc on every exported function and every route handler (CLAUDE.md 
 - **Done when:** tests use a fake client and cover save, get, update, list ordering and limit, and a Supabase error becoming a clear rejected error. Live check after S-0 stage 2: start a job, see the row in Supabase, and read it back through `/process/:jobId/status`. The service-role key appears in no log line.
 
 ### B-A1: Optional sign-in on the server
+
+> **Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md.**
 
 - **Category / PR title:** `Other: the server recognizes signed-in users and saves their jobs`
 - **Priority:** P2. **Branch:** `other/server-auth`. **Depends on:** B-DB2 merged.
@@ -379,8 +388,8 @@ Every task: JSDoc on every exported function and every route handler (CLAUDE.md 
 | D5 | Metadata engine. | `ffprobe` from the server (it ships with ffmpeg, no new dependency). Java stays untouched. | B-M1 |
 | D6 | What "geolocation tags" means (`goals.md` asks Drew's agent to revise this item). | Read the location tag if the file has one, show it and link to a map. We do not write tags into videos. | B-M1, F-M1 |
 | D7 | Export formats. | CSV, JSON, TSV and a PNG of the path drawn over the first frame. No wav/mp3. | F-X1 |
-| D8 | Sign-in method. | Supabase email + password. Sign-in stays optional, guest mode keeps working. | B-A1, F-A1, F-A2 |
-| D9 | Who owns the Supabase project. | Mason creates it and shares keys with Drew through a password manager. | S-0 |
+| D8 | **Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md.** Sign-in method. | Supabase email + password. Sign-in stays optional, guest mode keeps working. | B-A1, F-A1, F-A2 |
+| D9 | **Superseded 2026-12-01: Supabase removed, see docs/planning/multiModeTrackingPlan.md.** Who owns the Supabase project. | Mason creates it and shares keys with Drew through a password manager. | S-0 |
 | D10 | UI direction (`goals.md`: "find some uniqueness"). | Before F-TH1 and F-UX1, the agent proposes two or three directions and the humans choose. No restyle before then. | F-TH1, F-UX1 |
 
 ---

@@ -12,8 +12,6 @@ const resultsDir = await mkdtemp(path.join(tmpdir(), 'cf-conc-test-results-'));
 process.env.VIDEOS_DIR = videosDir;
 process.env.JOBS_DIR = jobsDir;
 process.env.RESULTS_DIR = resultsDir;
-delete process.env.SUPABASE_URL;
-delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const { createFileJobStore } = await import('../lib/jobStore.js');
 const { createProcessRouter } = await import('../routes/process.js');
@@ -43,8 +41,8 @@ function makePausedSpawn() {
 function makeApp(store, { maxConcurrent = 1, spawnFn = controlledSpawn } = {}) {
   const app = express();
   app.use(express.json());
-  // Minimal auth shim: req.user = null (guests)
-  app.use((req, _res, next) => { req.user = null; next(); });
+  // Minimal session shim: every request is the same session
+  app.use((req, _res, next) => { req.sessionId = 'test-session'; next(); });
   app.use(createProcessRouter(store, { maxConcurrent, spawnFn }));
   return app;
 }

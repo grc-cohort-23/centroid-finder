@@ -11,8 +11,6 @@ const resultsDir = await mkdtemp(path.join(tmpdir(), 'cf-meta-test-results-'));
 process.env.VIDEOS_DIR = videosDir;
 process.env.JOBS_DIR = jobsDir;
 process.env.RESULTS_DIR = resultsDir;
-delete process.env.SUPABASE_URL;
-delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const { default: supertest } = await import('supertest');
 const { createMetadataRouter } = await import('../routes/metadata.js');
