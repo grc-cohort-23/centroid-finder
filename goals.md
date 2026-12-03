@@ -1,11 +1,15 @@
 Easy: 
 - Customizing borders, new css theme
 - Let users choose how often the video is sampled, instead of always sampling once per second.
+
+
 Goal: how many seconds that color appear (front end shows up), processing history, video uploads 
 
 - Allow users to upload their own videos instead of manually adding them to the server's videos folder.
 - Display how many sampled seconds the selected color was detected and the percentage of sampled frames in which it appeared.
-- Keep a history of processed videos and allow users to access previous CSV results.
+
+** DONE**
+- Keep a history of processed videos and allow users to access previous CSV results. 
 
 
 Stretch: real-time tracking of multiple colors/ video tracking of multiple colors 

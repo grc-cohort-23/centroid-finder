@@ -8,5 +8,5 @@
 8. Add moving cloud just for the fun of it
 9. skip those frame if the location switch to fast (the mander when it go to the bottom screen, then it start pick the shadow instead of the mander)
 10. different color border
-11. if the video alr processed , return the same csv instead of processing again
+11. if the video alr processed , return the same csv instead of processing again - DONE 
 12. how many seconds that color appear. 
