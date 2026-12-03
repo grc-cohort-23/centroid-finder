@@ -1,3 +1,9 @@
+/**
+ * hashVideo() identifies the actual contents of video
+ * createCacheKey() combines the video hash with the processing settings to create a unique key
+ * findCachedResult() searches completed jobs for a matching result
+ */
+
 const fs = require("fs/promises");
 const { createReadStream } = require("fs");
 const { createHash } = require("crypto");
@@ -5,6 +11,7 @@ const path = require("path");
 
 const CACHE_VERSION = 1;
 
+// Generate a SHA-256 hash of the video's contents.
 async function hashVideo(videoPath) {
   const hash = createHash("sha256");
 
@@ -14,6 +21,8 @@ async function hashVideo(videoPath) {
 
   return hash.digest("hex");
 }
+
+// Generate a unique key for the video and processing settings.
 async function createCacheKey({
   videoPath,
   targetColor,
@@ -35,6 +44,8 @@ async function createCacheKey({
     .update(JSON.stringify(settings))
     .digest("hex");
 }
+
+// Search completed jobs for a matching result.
 async function findCachedResult(
   jobStore,
   resultsDir,
@@ -84,8 +95,6 @@ async function findCachedResult(
         result: job.result,
       };
     } catch {
-
-        
       // Skip missing CSVs or unreadable job files.
       continue;
     }
