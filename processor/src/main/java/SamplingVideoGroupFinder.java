@@ -19,6 +19,14 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
     private final double intervalSeconds;
 
     /**
+     * How much earlier than the target a frame may be and still be sampled. Timestamps and the
+     * target are doubles, so a frame that is exactly on schedule (0.2 s after one at 0.1 s) can
+     * compare as a hair too early and be skipped, which at 10 frames per second dropped a third
+     * of the frames. A microsecond is far below any real frame spacing.
+     */
+    private static final double TIMESTAMP_TOLERANCE = 1e-6;
+
+    /**
      * Constructs a SamplingVideoGroupFinder for the color pipeline: the image group finder is
      * wrapped in a ColorDetector and the largest group is followed by a SingleTargetTracker.
      *
@@ -60,21 +68,49 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
     @Override
     public List<VideoResult> findCentroids() {
         List<VideoResult> results = new ArrayList<>();
+        for (FrameTracks frame : trackFrames().frames()) {
+            Coordinate centroid = frame.tracks().isEmpty()
+                    ? new Coordinate(-1, -1)
+                    : frame.tracks().get(0).detection().centroid();
+            results.add(new VideoResult(frame.timestamp(), centroid));
+        }
+        return results;
+    }
+
+    /**
+     * Runs the detector and tracker over the sampled frames and keeps every track, not just the
+     * first one. {@link #findCentroids()} is built on this, so both use the same sampling rule
+     * (see findCentroids).
+     *
+     * @return the tracks in each sampled frame, plus the video's size and duration
+     */
+    public TrackingResult trackFrames() {
+        List<FrameTracks> frames = new ArrayList<>();
         double target = 0.0;
+        int frameIndex = 0;
+        int width = 0;
+        int height = 0;
+        double lastTimestamp = 0.0;
 
         while (grabber.hasNext()) {
             // Check the timestamp first so frames we skip are never converted to images.
-            if (grabber.peekTimestamp() < target) {
+            double peeked = grabber.peekTimestamp();
+            lastTimestamp = peeked;
+            if (peeked < target - TIMESTAMP_TOLERANCE) {
                 grabber.skipFrame();
+                frameIndex++;
                 continue;
             }
             FrameData current = grabber.nextFrame();
+            if (frames.isEmpty()) {
+                width = current.frame().getWidth();
+                height = current.frame().getHeight();
+            }
 
             List<Detection> detections = detector.detect(current.frame());
             List<Track> tracks = tracker.update(current.timestamp(), detections);
-
-            Coordinate centroid = tracks.isEmpty() ? new Coordinate(-1, -1) : tracks.get(0).detection().centroid();
-            results.add(new VideoResult(current.timestamp(), centroid));
+            frames.add(new FrameTracks(frameIndex, current.timestamp(), tracks));
+            frameIndex++;
 
             // The next row is at least intervalSeconds after this one. Counting from the frame's
             // own timestamp (not from the old target) means a gap in the timestamps gives one
@@ -83,6 +119,6 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
             target = current.timestamp() + intervalSeconds;
         }
 
-        return results;
+        return new TrackingResult(frames, width, height, lastTimestamp);
     }
 }

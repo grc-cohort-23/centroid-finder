@@ -10,10 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `CHANGELOG.md`, `docs/BRANCHING.md` and the shared `CLAUDE.md`: branching, release and versioning policy for both partners and their agents.
 - `Dockerfile` and `.dockerignore`: one container that builds the JAR and serves both the API and a pre-built frontend from Express with an SPA fallback.
 - `server/lib/features.js`: `isEnabled(name)` and `parseFeatureFlags(raw)` read feature flags from the `FEATURES` env var (comma-separated, case-insensitive).
+- `TrackingApp`: a second command-line app with named flags (`--input`, `--output`, `--summary`, `--mode`, `--color`, `--threshold`, `--fps`) that writes the tracks CSV and summary JSON from `docs/planning/tracksFormat.md`; exit code 7 is reserved for a missing model. `VideoSummaryApp` and its CSV are unchanged.
 - `docs/deploy.md`: hosting guide covering local Docker, Cloudflare Quick Tunnel and Hugging Face Spaces.
 
 ### Changed
 - CI now also runs on pull requests into and pushes to the `next` integration branch.
+
+### Fixed
+- The sampler no longer skips frames that are exactly on schedule because of a floating-point rounding error (visible at 10 frames per second, where a third of the frames were dropped).
 
 ## Before v0.6.0
 

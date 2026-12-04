@@ -1,0 +1,110 @@
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+/**
+ * The tracking application: every mode, named flags, and the tracks CSV plus summary JSON
+ * described in docs/planning/tracksFormat.md.
+ *
+ * Usage:
+ *   java -cp videoprocessor.jar TrackingApp --input in.mp4 --output out.tracks.csv
+ *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
+ *
+ * It sits next to {@link VideoSummaryApp}, which keeps its four positional arguments and its
+ * {@code timestamp,x,y} CSV because the server and the tests depend on them. Both apps run the
+ * same Detector and Tracker over sampled frames; they differ in how they are called and what
+ * they write.
+ *
+ * Exit codes are the ones in {@link VideoSummaryApp} (0 ok, 1 usage, 2 bad threshold, 3 bad
+ * color, 4 video won't open, 5 decode failed, 6 output write failed) plus
+ * {@value #EXIT_MODEL_FAILED}: a model file is missing or failed to load. Errors go to stderr.
+ */
+public class TrackingApp {
+    /** Exit code: a model file is missing or could not be loaded. */
+    static final int EXIT_MODEL_FAILED = 7;
+
+    /**
+     * Entry point. Runs the app and exits the JVM with a non-zero code if anything failed.
+     *
+     * @param args the command-line flags described in the class documentation
+     */
+    public static void main(String[] args) {
+        int exitCode = run(args);
+        if (exitCode != VideoSummaryApp.EXIT_OK) {
+            System.exit(exitCode);
+        }
+    }
+
+    /**
+     * Runs the whole tracking pipeline and reports how it went as an exit code. Nothing in here
+     * calls System.exit, so tests can call it directly.
+     *
+     * @param args the command-line flags described in the class documentation
+     * @return {@link VideoSummaryApp#EXIT_OK} on success, otherwise a non-zero exit code
+     */
+    static int run(String[] args) {
+        ArgumentParser.TrackingArguments arguments;
+        try {
+            arguments = ArgumentParser.parseTrackingArguments(args);
+        } catch (ArgumentParser.ArgumentException e) {
+            System.err.println(e.getMessage());
+            return exitCodeFor(e.getProblem());
+        }
+
+        // Only the color mode exists; the parser has already rejected any other mode.
+        ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
+        ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, arguments.targetColor(), arguments.threshold());
+        ImageGroupFinder imageGroupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
+        Detector detector = new ColorDetector(imageGroupFinder);
+        // A tracker remembers earlier frames, so each run gets a new one.
+        Tracker tracker = new SingleTargetTracker();
+
+        FfmpegVideoFrameGrabber grabber;
+        try {
+            grabber = new FfmpegVideoFrameGrabber(arguments.inputVideoPath());
+        } catch (IOException e) {
+            System.err.println("Error opening video: " + arguments.inputVideoPath() + " (" + e.getMessage() + ")");
+            return VideoSummaryApp.EXIT_VIDEO_OPEN_FAILED;
+        }
+
+        TrackingResult result;
+        try (grabber) {
+            result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames();
+        } catch (ModelLoadException e) {
+            System.err.println("Error loading model: " + e.getMessage());
+            return EXIT_MODEL_FAILED;
+        } catch (UncheckedIOException e) {
+            System.err.println("Error reading video: " + arguments.inputVideoPath() + " (" + e.getCause().getMessage() + ")");
+            return VideoSummaryApp.EXIT_VIDEO_READ_FAILED;
+        } catch (IOException e) {
+            System.err.println("Error closing video: " + arguments.inputVideoPath() + " (" + e.getMessage() + ")");
+            return VideoSummaryApp.EXIT_VIDEO_READ_FAILED;
+        }
+
+        String paramsJson = String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold());
+        try {
+            new TracksCsvWriter(arguments.tracksCsvPath()).write(result);
+            new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result);
+        } catch (FileNotFoundException e) {
+            System.err.println("Error writing output: " + e.getMessage());
+            return VideoSummaryApp.EXIT_CSV_WRITE_FAILED;
+        }
+
+        System.out.println("Tracks saved as " + arguments.tracksCsvPath());
+        return VideoSummaryApp.EXIT_OK;
+    }
+
+    /**
+     * Maps a kind of argument mistake to an exit code.
+     *
+     * @param problem what {@link ArgumentParser} found wrong
+     * @return the matching exit code
+     */
+    private static int exitCodeFor(ArgumentParser.Problem problem) {
+        return switch (problem) {
+            case WRONG_ARGUMENT_COUNT, BAD_USAGE, BAD_FPS -> VideoSummaryApp.EXIT_USAGE;
+            case BAD_THRESHOLD -> VideoSummaryApp.EXIT_BAD_THRESHOLD;
+            case BAD_COLOR -> VideoSummaryApp.EXIT_BAD_COLOR;
+        };
+    }
+}

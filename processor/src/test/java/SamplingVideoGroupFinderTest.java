@@ -226,4 +226,19 @@ public class SamplingVideoGroupFinderTest {
                 new VideoResult(0.5, new Coordinate(30, 40))), results);
         assertEquals(List.of(0.0, 0.5), timestampsSeen);
     }
+
+    // Frames exactly on schedule are all sampled even when the doubles are a hair off (0.1 + 0.1 is
+    // not exactly 0.2 for every pair), so a 10 fps video sampled at 10 fps gives every frame
+    @Test
+    void framesOnSchedule_areAllSampledDespiteRoundingError() {
+        List<FrameData> frames = new java.util.ArrayList<>();
+        for (int n = 0; n < 20; n++) {
+            frames.add(new FrameData(image, n / 10.0));
+        }
+        StubGrabber grabber = new StubGrabber(frames);
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(
+                grabber, new StubImageGroupFinder(List.of(new Group(1, new Coordinate(0, 0)))), 1.0 / 10.0);
+
+        assertEquals(20, finder.findCentroids().size());
+    }
 }

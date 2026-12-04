@@ -143,7 +143,7 @@ public class VideoSummaryApp {
      */
     private static int exitCodeFor(ArgumentParser.Problem problem) {
         return switch (problem) {
-            case WRONG_ARGUMENT_COUNT -> EXIT_USAGE;
+            case WRONG_ARGUMENT_COUNT, BAD_USAGE, BAD_FPS -> EXIT_USAGE;
             case BAD_THRESHOLD -> EXIT_BAD_THRESHOLD;
             case BAD_COLOR -> EXIT_BAD_COLOR;
         };

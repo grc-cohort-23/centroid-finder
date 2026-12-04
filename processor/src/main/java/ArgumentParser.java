@@ -22,7 +22,11 @@ public final class ArgumentParser {
         /** The threshold is not an integer. */
         BAD_THRESHOLD,
         /** The target color is not exactly six hex digits (RRGGBB). */
-        BAD_COLOR
+        BAD_COLOR,
+        /** A named flag is unknown, repeated, missing its value or missing, or the mode is unknown. */
+        BAD_USAGE,
+        /** The --fps value is not a number greater than zero. */
+        BAD_FPS
     }
 
     /**
@@ -56,6 +60,31 @@ public final class ArgumentParser {
      * @param threshold      the color-distance threshold used for binarizing
      */
     public record VideoArguments(String inputVideoPath, String outputCsvPath, int targetColor, int threshold) {}
+
+    /**
+     * The named flags of {@link TrackingApp}, already checked.
+     *
+     * @param mode the tracking mode id (only "color" exists so far)
+     * @param inputVideoPath the path of the video to read (not checked to exist here)
+     * @param tracksCsvPath the path of the tracks CSV to write
+     * @param summaryJsonPath the path of the summary JSON to write
+     * @param targetColor the color mode's target color as 0xRRGGBB (0 when the mode has none)
+     * @param threshold the color mode's threshold (0 when the mode has none)
+     * @param fps how many frames per second to sample
+     */
+    public record TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
+            String summaryJsonPath, int targetColor, int threshold, double fps) {}
+
+    /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
+    static final String TRACKING_USAGE =
+            "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
+            + "--summary <summary.json> [--mode color] [--color RRGGBB --threshold N] [--fps N]";
+
+    /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
+    static final double DEFAULT_FPS = 10.0;
+
+    /** The only mode that exists so far. */
+    static final String MODE_COLOR = "color";
 
     /** The usage line printed when the wrong number of arguments is given. */
     static final String VIDEO_USAGE =
@@ -105,6 +134,81 @@ public final class ArgumentParser {
 
         return new VideoArguments(args[0], args[1], targetColor, threshold);
     }
+
+    /**
+     * Checks the named flags of {@link TrackingApp}: {@code --input}, {@code --output} and
+     * {@code --summary} are required; {@code --mode} defaults to color, {@code --fps} to 10, and
+     * the color mode also needs {@code --color} and {@code --threshold}. Each flag is followed by
+     * its value, and a flag given twice or one that does not exist is an error.
+     *
+     * @param args the command-line arguments
+     * @return the checked arguments
+     * @throws ArgumentException with {@link Problem#BAD_USAGE} for a missing, unknown or repeated
+     *         flag or an unknown mode, {@link Problem#BAD_COLOR}, {@link Problem#BAD_THRESHOLD}
+     *         or {@link Problem#BAD_FPS} for a bad value
+     */
+    public static TrackingArguments parseTrackingArguments(String[] args) throws ArgumentException {
+        java.util.Map<String, String> flags = new java.util.HashMap<>();
+        for (int i = 0; i < args.length; i += 2) {
+            String flag = args[i];
+            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps").contains(flag)) {
+                throw new ArgumentException(Problem.BAD_USAGE, "Unknown argument: " + flag + "\n" + TRACKING_USAGE);
+            }
+            if (i + 1 >= args.length) {
+                throw new ArgumentException(Problem.BAD_USAGE, "Missing value for " + flag + "\n" + TRACKING_USAGE);
+            }
+            if (flags.put(flag, args[i + 1]) != null) {
+                throw new ArgumentException(Problem.BAD_USAGE, flag + " was given twice\n" + TRACKING_USAGE);
+            }
+        }
+
+        for (String required : new String[] {"--input", "--output", "--summary"}) {
+            if (!flags.containsKey(required)) {
+                throw new ArgumentException(Problem.BAD_USAGE, "Missing " + required + "\n" + TRACKING_USAGE);
+            }
+        }
+
+        String mode = flags.getOrDefault("--mode", MODE_COLOR);
+        if (!mode.equals(MODE_COLOR)) {
+            throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + " (only \"color\" exists so far)");
+        }
+
+        double fps = DEFAULT_FPS;
+        if (flags.containsKey("--fps")) {
+            try {
+                fps = Double.parseDouble(flags.get("--fps"));
+            } catch (NumberFormatException e) {
+                throw new ArgumentException(Problem.BAD_FPS, BAD_FPS_MESSAGE);
+            }
+            if (!(fps > 0) || Double.isInfinite(fps)) {
+                throw new ArgumentException(Problem.BAD_FPS, BAD_FPS_MESSAGE);
+            }
+        }
+
+        for (String required : new String[] {"--color", "--threshold"}) {
+            if (!flags.containsKey(required)) {
+                throw new ArgumentException(Problem.BAD_USAGE, "The color mode needs " + required + "\n" + TRACKING_USAGE);
+            }
+        }
+        int threshold;
+        try {
+            threshold = parseThreshold(flags.get("--threshold"));
+        } catch (NumberFormatException e) {
+            throw new ArgumentException(Problem.BAD_THRESHOLD, BAD_THRESHOLD_MESSAGE);
+        }
+        int targetColor;
+        try {
+            targetColor = parseTargetColor(flags.get("--color"));
+        } catch (NumberFormatException e) {
+            throw new ArgumentException(Problem.BAD_COLOR, BAD_COLOR_MESSAGE);
+        }
+
+        return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
+                flags.get("--summary"), targetColor, threshold, fps);
+    }
+
+    /** The message for an --fps value that is not a number greater than zero. */
+    static final String BAD_FPS_MESSAGE = "--fps must be a number greater than zero.";
 
     /**
      * Parses a hex color string in RRGGBB format into a 24-bit integer (0xRRGGBB).

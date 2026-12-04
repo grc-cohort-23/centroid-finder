@@ -35,7 +35,9 @@ public class ColorDetector implements Detector {
     public List<Detection> detect(BufferedImage frame) {
         List<Detection> detections = new ArrayList<>();
         for (Group group : imageGroupFinder.findConnectedGroups(frame)) {
-            detections.add(new Detection(LABEL, 1.0, group.centroid(), group.size()));
+            // A group from the real finder always has a box; stub finders in tests may not.
+            Box box = group.box() != null ? group.box() : Box.around(group.centroid());
+            detections.add(new Detection(LABEL, 1.0, group.centroid(), group.size(), box));
         }
         return detections;
     }
