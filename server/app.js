@@ -18,6 +18,7 @@ import { createProcessRouter } from './routes/process.js';
 import uploadRouter from './routes/upload.js';
 import { createJobsRouter } from './routes/jobs.js';
 import { createMetadataRouter } from './routes/metadata.js';
+import { createModesRouter } from './routes/modes.js';
 
 /**
  * @param {{ store?: object }} [opts]
@@ -40,6 +41,7 @@ export function createApp({ store } = {}) {
   app.use(uploadRouter);
   app.use(createJobsRouter(jobStore));
   app.use(createMetadataRouter());
+  app.use(createModesRouter());
 
   // Serve the pre-built React frontend when frontend-dist/ exists (Docker deployment).
   // All routes not matched by the API above fall through to index.html so the
