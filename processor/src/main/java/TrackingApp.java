@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
  * Usage:
  *   java -cp videoprocessor.jar TrackingApp --input in.mp4 --output out.tracks.csv
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
+ *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion needs nothing)
  *
  * It sits next to {@link VideoSummaryApp}, which keeps its four positional arguments and its
  * {@code timestamp,x,y} CSV because the server and the tests depend on them. Both apps run the
@@ -54,7 +55,10 @@ public class TrackingApp {
         // Build the detector and params JSON for the requested mode.
         Detector detector;
         String paramsJson;
-        if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
+        if (ArgumentParser.MODE_MOTION.equals(arguments.mode())) {
+            detector = new MotionDetector();
+            paramsJson = "{}";
+        } else if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
             Box box = arguments.box();
             detector = new ClickDetector(box);
             paramsJson = String.format("{ \"box\": \"%d,%d,%d,%d\" }",
@@ -66,8 +70,11 @@ public class TrackingApp {
             detector = new ColorDetector(imageGroupFinder);
             paramsJson = String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold());
         }
-        // A tracker remembers earlier frames, so each run gets a new one.
-        Tracker tracker = new SingleTargetTracker();
+        // A tracker remembers earlier frames, so each run gets a new one. Motion can find several
+        // moving things, so it needs ids per object; the other modes follow a single target.
+        Tracker tracker = ArgumentParser.MODE_MOTION.equals(arguments.mode())
+                ? new IouTracker()
+                : new SingleTargetTracker();
 
         FfmpegVideoFrameGrabber grabber;
         try {

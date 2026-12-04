@@ -66,7 +66,7 @@ public final class ArgumentParser {
     /**
      * The named flags of {@link TrackingApp}, already checked.
      *
-     * @param mode the tracking mode id ("color" or "click")
+     * @param mode the tracking mode id ("color", "click" or "motion")
      * @param inputVideoPath the path of the video to read (not checked to exist here)
      * @param tracksCsvPath the path of the tracks CSV to write
      * @param summaryJsonPath the path of the summary JSON to write
@@ -81,7 +81,7 @@ public final class ArgumentParser {
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color|click] "
+            + "--summary <summary.json> [--mode color|click|motion] "
             + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
@@ -92,6 +92,9 @@ public final class ArgumentParser {
 
     /** Click-to-track mode: tracks the object inside the initial bounding box using CSRT. */
     static final String MODE_CLICK = "click";
+
+    /** Motion mode: reports everything that moves against a still background; needs no settings. */
+    static final String MODE_MOTION = "motion";
 
     /** The usage line printed when the wrong number of arguments is given. */
     static final String VIDEO_USAGE =
@@ -176,7 +179,7 @@ public final class ArgumentParser {
         }
 
         String mode = flags.getOrDefault("--mode", MODE_COLOR);
-        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK)) {
+        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION)) {
             throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
         }
 
@@ -190,6 +193,17 @@ public final class ArgumentParser {
             if (!(fps > 0) || Double.isInfinite(fps)) {
                 throw new ArgumentException(Problem.BAD_FPS, BAD_FPS_MESSAGE);
             }
+        }
+
+        if (mode.equals(MODE_MOTION)) {
+            // Motion has no settings, so a flag meant for another mode is a mistake, not ignored.
+            for (String other : new String[] {"--color", "--threshold", "--box"}) {
+                if (flags.containsKey(other)) {
+                    throw new ArgumentException(Problem.BAD_USAGE, "The motion mode does not use " + other + "\n" + TRACKING_USAGE);
+                }
+            }
+            return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
+                    flags.get("--summary"), 0, 0, fps, null);
         }
 
         if (mode.equals(MODE_CLICK)) {
