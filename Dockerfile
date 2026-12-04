@@ -11,9 +11,9 @@ RUN mvn -f processor/pom.xml -B -DskipTests package
 # eclipse-temurin:21-jre-jammy = Java 21 JRE on Ubuntu 22.04 LTS
 FROM eclipse-temurin:21-jre-jammy
 
-# Install Node.js 22 (LTS) and ffmpeg (which includes ffprobe).
+# Install Node.js 22 (LTS), ffmpeg (which includes ffprobe) and GTK 2 (OpenCV's natives need it).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg \
+ && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg libgtk2.0-0 \
  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
  && apt-get install -y --no-install-recommends nodejs \
  && apt-get clean \

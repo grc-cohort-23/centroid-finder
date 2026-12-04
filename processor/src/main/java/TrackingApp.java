@@ -51,11 +51,21 @@ public class TrackingApp {
             return exitCodeFor(e.getProblem());
         }
 
-        // Only the color mode exists; the parser has already rejected any other mode.
-        ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
-        ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, arguments.targetColor(), arguments.threshold());
-        ImageGroupFinder imageGroupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
-        Detector detector = new ColorDetector(imageGroupFinder);
+        // Build the detector and params JSON for the requested mode.
+        Detector detector;
+        String paramsJson;
+        if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
+            Box box = arguments.box();
+            detector = new ClickDetector(box);
+            paramsJson = String.format("{ \"box\": \"%d,%d,%d,%d\" }",
+                    box.x(), box.y(), box.width(), box.height());
+        } else {
+            ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
+            ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, arguments.targetColor(), arguments.threshold());
+            ImageGroupFinder imageGroupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
+            detector = new ColorDetector(imageGroupFinder);
+            paramsJson = String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold());
+        }
         // A tracker remembers earlier frames, so each run gets a new one.
         Tracker tracker = new SingleTargetTracker();
 
@@ -63,6 +73,7 @@ public class TrackingApp {
         try {
             grabber = new FfmpegVideoFrameGrabber(arguments.inputVideoPath());
         } catch (IOException e) {
+            closeDetector(detector);
             System.err.println("Error opening video: " + arguments.inputVideoPath() + " (" + e.getMessage() + ")");
             return VideoSummaryApp.EXIT_VIDEO_OPEN_FAILED;
         }
@@ -71,17 +82,19 @@ public class TrackingApp {
         try (grabber) {
             result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames();
         } catch (ModelLoadException e) {
+            closeDetector(detector);
             System.err.println("Error loading model: " + e.getMessage());
             return EXIT_MODEL_FAILED;
         } catch (UncheckedIOException e) {
+            closeDetector(detector);
             System.err.println("Error reading video: " + arguments.inputVideoPath() + " (" + e.getCause().getMessage() + ")");
             return VideoSummaryApp.EXIT_VIDEO_READ_FAILED;
         } catch (IOException e) {
+            closeDetector(detector);
             System.err.println("Error closing video: " + arguments.inputVideoPath() + " (" + e.getMessage() + ")");
             return VideoSummaryApp.EXIT_VIDEO_READ_FAILED;
         }
-
-        String paramsJson = String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold());
+        closeDetector(detector);
         try {
             new TracksCsvWriter(arguments.tracksCsvPath()).write(result);
             new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result);
@@ -102,9 +115,15 @@ public class TrackingApp {
      */
     private static int exitCodeFor(ArgumentParser.Problem problem) {
         return switch (problem) {
-            case WRONG_ARGUMENT_COUNT, BAD_USAGE, BAD_FPS -> VideoSummaryApp.EXIT_USAGE;
+            case WRONG_ARGUMENT_COUNT, BAD_USAGE, BAD_FPS, BAD_BOX -> VideoSummaryApp.EXIT_USAGE;
             case BAD_THRESHOLD -> VideoSummaryApp.EXIT_BAD_THRESHOLD;
             case BAD_COLOR -> VideoSummaryApp.EXIT_BAD_COLOR;
         };
+    }
+
+    private static void closeDetector(Detector detector) {
+        if (detector instanceof AutoCloseable ac) {
+            try { ac.close(); } catch (Exception ignored) {}
+        }
     }
 }

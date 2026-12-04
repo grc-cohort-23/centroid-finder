@@ -24,6 +24,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # JavaCV's OpenCV natives (loaded by the click-to-track tracker) link against GTK 2,
+      # which the runner image does not have. The package is named libgtk2.0-0t64 on Ubuntu 24.04.
+      - name: Install GTK 2 for OpenCV
+        run: sudo apt-get update && (sudo apt-get install -y libgtk2.0-0t64 || sudo apt-get install -y libgtk2.0-0)
+
       # -B = batch mode (no color, no interactive prompts — cleaner CI output)
       - name: Run mvn test
         run: mvn -B test

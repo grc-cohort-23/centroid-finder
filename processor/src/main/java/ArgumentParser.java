@@ -26,7 +26,9 @@ public final class ArgumentParser {
         /** A named flag is unknown, repeated, missing its value or missing, or the mode is unknown. */
         BAD_USAGE,
         /** The --fps value is not a number greater than zero. */
-        BAD_FPS
+        BAD_FPS,
+        /** The --box value is not a valid x,y,w,h bounding box. */
+        BAD_BOX
     }
 
     /**
@@ -64,27 +66,32 @@ public final class ArgumentParser {
     /**
      * The named flags of {@link TrackingApp}, already checked.
      *
-     * @param mode the tracking mode id (only "color" exists so far)
+     * @param mode the tracking mode id ("color" or "click")
      * @param inputVideoPath the path of the video to read (not checked to exist here)
      * @param tracksCsvPath the path of the tracks CSV to write
      * @param summaryJsonPath the path of the summary JSON to write
      * @param targetColor the color mode's target color as 0xRRGGBB (0 when the mode has none)
      * @param threshold the color mode's threshold (0 when the mode has none)
      * @param fps how many frames per second to sample
+     * @param box the click mode's initial bounding box (null when the mode has none)
      */
     public record TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
-            String summaryJsonPath, int targetColor, int threshold, double fps) {}
+            String summaryJsonPath, int targetColor, int threshold, double fps, Box box) {}
 
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color] [--color RRGGBB --threshold N] [--fps N]";
+            + "--summary <summary.json> [--mode color|click] "
+            + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
     static final double DEFAULT_FPS = 10.0;
 
-    /** The only mode that exists so far. */
+    /** Color tracking mode: finds the largest group of pixels matching a chosen color. */
     static final String MODE_COLOR = "color";
+
+    /** Click-to-track mode: tracks the object inside the initial bounding box using CSRT. */
+    static final String MODE_CLICK = "click";
 
     /** The usage line printed when the wrong number of arguments is given. */
     static final String VIDEO_USAGE =
@@ -151,7 +158,7 @@ public final class ArgumentParser {
         java.util.Map<String, String> flags = new java.util.HashMap<>();
         for (int i = 0; i < args.length; i += 2) {
             String flag = args[i];
-            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps").contains(flag)) {
+            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box").contains(flag)) {
                 throw new ArgumentException(Problem.BAD_USAGE, "Unknown argument: " + flag + "\n" + TRACKING_USAGE);
             }
             if (i + 1 >= args.length) {
@@ -169,8 +176,8 @@ public final class ArgumentParser {
         }
 
         String mode = flags.getOrDefault("--mode", MODE_COLOR);
-        if (!mode.equals(MODE_COLOR)) {
-            throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + " (only \"color\" exists so far)");
+        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK)) {
+            throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
         }
 
         double fps = DEFAULT_FPS;
@@ -185,6 +192,21 @@ public final class ArgumentParser {
             }
         }
 
+        if (mode.equals(MODE_CLICK)) {
+            if (!flags.containsKey("--box")) {
+                throw new ArgumentException(Problem.BAD_USAGE, "The click mode needs --box\n" + TRACKING_USAGE);
+            }
+            Box box;
+            try {
+                box = parseBox(flags.get("--box"));
+            } catch (NumberFormatException e) {
+                throw new ArgumentException(Problem.BAD_BOX, BAD_BOX_MESSAGE);
+            }
+            return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
+                    flags.get("--summary"), 0, 0, fps, box);
+        }
+
+        // color mode
         for (String required : new String[] {"--color", "--threshold"}) {
             if (!flags.containsKey(required)) {
                 throw new ArgumentException(Problem.BAD_USAGE, "The color mode needs " + required + "\n" + TRACKING_USAGE);
@@ -204,11 +226,14 @@ public final class ArgumentParser {
         }
 
         return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
-                flags.get("--summary"), targetColor, threshold, fps);
+                flags.get("--summary"), targetColor, threshold, fps, null);
     }
 
     /** The message for an --fps value that is not a number greater than zero. */
     static final String BAD_FPS_MESSAGE = "--fps must be a number greater than zero.";
+
+    /** The message for a --box value that is not a valid x,y,w,h bounding box. */
+    static final String BAD_BOX_MESSAGE = "--box must be four comma-separated integers x,y,w,h with w and h > 0 (e.g. 10,20,50,80).";
 
     /**
      * Parses a hex color string in RRGGBB format into a 24-bit integer (0xRRGGBB).
@@ -236,5 +261,25 @@ public final class ArgumentParser {
      */
     public static int parseThreshold(String thresholdArg) {
         return Integer.parseInt(thresholdArg);
+    }
+
+    /**
+     * Parses a bounding box from a {@code x,y,w,h} string.
+     *
+     * @param boxArg the string to parse, e.g. {@code "10,20,50,80"}
+     * @return the parsed box
+     * @throws NumberFormatException if the string is null, not four comma-separated integers, or
+     *         the width or height is not positive
+     */
+    public static Box parseBox(String boxArg) {
+        if (boxArg == null) throw new NumberFormatException("Box argument is null");
+        String[] parts = boxArg.split(",", -1);
+        if (parts.length != 4) throw new NumberFormatException("Not an x,y,w,h box: " + boxArg);
+        int x = Integer.parseInt(parts[0].trim());
+        int y = Integer.parseInt(parts[1].trim());
+        int w = Integer.parseInt(parts[2].trim());
+        int h = Integer.parseInt(parts[3].trim());
+        if (w <= 0 || h <= 0) throw new NumberFormatException("Box w and h must be positive: " + boxArg);
+        return new Box(x, y, w, h);
     }
 }

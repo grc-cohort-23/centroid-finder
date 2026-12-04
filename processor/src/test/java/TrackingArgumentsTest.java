@@ -25,7 +25,7 @@ public class TrackingArgumentsTest {
         ArgumentParser.TrackingArguments arguments = ArgumentParser.parseTrackingArguments(VALID);
 
         assertEquals(new ArgumentParser.TrackingArguments(
-                "color", "in.mp4", "out.tracks.csv", "out.summary.json", 0xFF0000, 100, 10.0), arguments);
+                "color", "in.mp4", "out.tracks.csv", "out.summary.json", 0xFF0000, 100, 10.0, null), arguments);
     }
 
     // Flags can come in any order, and mode and fps can be given
@@ -53,13 +53,50 @@ public class TrackingArgumentsTest {
                 "--color", "FF0000", "--threshold", "1"));
     }
 
-    // Only the color mode exists so far, and it needs its color and threshold
+    // Unknown modes and missing mode-specific flags are usage mistakes
     @Test
-    void unknownMode_orMissingColorSettings_isBadUsage() {
+    void unknownMode_orMissingModeSettings_isBadUsage() {
         assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(
                 "--input", "i", "--output", "o", "--summary", "s", "--mode", "faces"));
         assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(
                 "--input", "i", "--output", "o", "--summary", "s", "--color", "FF0000"));
+        assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(
+                "--input", "i", "--output", "o", "--summary", "s", "--mode", "click"));
+    }
+
+    // Click mode: --box is required; --color and --threshold are not needed
+    @Test
+    void clickMode_parsesBoxAndDoesNotNeedColorOrThreshold() throws ArgumentParser.ArgumentException {
+        ArgumentParser.TrackingArguments args = ArgumentParser.parseTrackingArguments(new String[] {
+                "--input", "in.mp4", "--output", "o.csv", "--summary", "s.json",
+                "--mode", "click", "--box", "10,20,50,80"});
+
+        assertEquals("click", args.mode());
+        assertEquals(new Box(10, 20, 50, 80), args.box());
+        assertEquals(0, args.targetColor());
+        assertEquals(0, args.threshold());
+    }
+
+    // A bad --box value is BAD_BOX
+    @Test
+    void badBox_isBAD_BOX() {
+        assertEquals(ArgumentParser.Problem.BAD_BOX, problemFor(
+                "--input", "i", "--output", "o", "--summary", "s",
+                "--mode", "click", "--box", "not-a-box"));
+        assertEquals(ArgumentParser.Problem.BAD_BOX, problemFor(
+                "--input", "i", "--output", "o", "--summary", "s",
+                "--mode", "click", "--box", "10,20,0,80"));
+    }
+
+    // parseBox handles normal and edge cases
+    @Test
+    void parseBox_parsesAndValidates() {
+        assertEquals(new Box(10, 20, 50, 80), ArgumentParser.parseBox("10,20,50,80"));
+        assertEquals(new Box(-5, 0, 1, 1), ArgumentParser.parseBox("-5,0,1,1"));
+        assertThrows(NumberFormatException.class, () -> ArgumentParser.parseBox("1,2,3"));
+        assertThrows(NumberFormatException.class, () -> ArgumentParser.parseBox("1,2,0,4"));
+        assertThrows(NumberFormatException.class, () -> ArgumentParser.parseBox("a,b,c,d"));
+        assertThrows(NumberFormatException.class, () -> ArgumentParser.parseBox(null));
     }
 
     // A bad value gets the same problem the positional arguments report

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `Dockerfile` and `.dockerignore`: one container that builds the JAR and serves both the API and a pre-built frontend from Express with an SPA fallback.
 - `server/lib/features.js`: `isEnabled(name)` and `parseFeatureFlags(raw)` read feature flags from the `FEATURES` env var (comma-separated, case-insensitive).
 - `TrackingApp`: a second command-line app with named flags (`--input`, `--output`, `--summary`, `--mode`, `--color`, `--threshold`, `--fps`) that writes the tracks CSV and summary JSON from `docs/planning/tracksFormat.md`; exit code 7 is reserved for a missing model. `VideoSummaryApp` and its CSV are unchanged.
+- `ClickDetector` and `--mode click` for `TrackingApp`: tracks the object inside a bounding box drawn on the first frame using OpenCV CSRT; `--box x,y,w,h` replaces `--color`/`--threshold` for this mode.
 - `docs/deploy.md`: hosting guide covering local Docker, Cloudflare Quick Tunnel and Hugging Face Spaces.
 - `server/lib/modes.js`: mode catalog with `getModes()` and `getMode(id)`; `GET /api/modes` returns the catalog (hidden behind the `modes` feature flag).
 
