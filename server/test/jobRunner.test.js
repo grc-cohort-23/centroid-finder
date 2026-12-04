@@ -191,3 +191,101 @@ test('a synchronous spawn failure throws to the caller instead of becoming a rej
     /bad spawn arguments/
   );
 });
+
+// --- mode param tests ---
+
+test('with mode=color spawns TrackingApp with named flags instead of VideoSummaryApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000010';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    targetColor: 'ff0000',
+    threshold: '50',
+    mode: 'color',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  assert.equal(spawnCalls.length, 1);
+  const [cmd, args] = spawnCalls[0];
+  assert.equal(cmd, 'java');
+  assert.deepEqual(args.slice(0, 2), ['-cp', '/fake/videoprocessor.jar']);
+  assert.equal(args[2], 'TrackingApp');
+  assert.ok(args.includes('--input'));
+  assert.ok(args.includes('--output'));
+  assert.ok(args.includes('--summary'));
+  assert.ok(args.includes('--mode'));
+  assert.equal(args[args.indexOf('--mode') + 1], 'color');
+  assert.ok(args.includes('--color'));
+  assert.ok(args.includes('--threshold'));
+});
+
+test('with mode=click spawns TrackingApp with --box and no --color or --threshold', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000011';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'click',
+    box: '10,20,50,80',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'click');
+  assert.ok(args.includes('--box'));
+  assert.equal(args[args.indexOf('--box') + 1], '10,20,50,80');
+  assert.equal(args.includes('--color'), false);
+  assert.equal(args.includes('--threshold'), false);
+});
+
+test('with mode, exit 0 and CSV present, result is {tracks, summary} not a plain string', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000012';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'color',
+    targetColor: 'ff0000',
+    threshold: '50',
+    spawnFn: () => child,
+    updateJob: store.updateJob,
+  });
+
+  const { writeFile } = await import('fs/promises');
+  await writeFile(outputPath, 'timestamp,frame,track_id,label,confidence,x,y,box_x,box_y,box_w,box_h\n');
+  child.emitExit(0);
+  await settle();
+
+  const job = await getJob(jobId);
+  assert.equal(job.status, 'done');
+  assert.deepEqual(job.result, {
+    tracks: `/results/${jobId}.tracks.csv`,
+    summary: `/results/${jobId}.summary.json`,
+  });
+});

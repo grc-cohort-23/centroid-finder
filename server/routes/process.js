@@ -3,47 +3,91 @@ import { access } from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
-import { isSafeFilename, isValidColor, isValidThreshold } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isValidBox } from '../lib/validate.js';
 import { runJob } from '../lib/jobRunner.js';
+import { isEnabled } from '../lib/features.js';
+import { getMode } from '../lib/modes.js';
+
+/** The modes that TrackingApp can run today; keep in step with the processor's --mode values. */
+const RUNNABLE_MODES = new Set(['color', 'click', 'motion']);
 
 /**
  * Creates the process router wired to a specific job store.
  *
  * @param {{ saveJob, getJob, updateJob }} store
- * @param {{ maxConcurrent?: number, spawnFn?: Function }} [opts]
+ * @param {{ maxConcurrent?: number, spawnFn?: Function, isEnabledFn?: Function, getModeFn?: Function }} [opts]
  *   maxConcurrent overrides the concurrent-job cap (default: config value);
- *   spawnFn is passed to runJob so tests can run without Java.
+ *   spawnFn is passed to runJob so tests can run without Java;
+ *   isEnabledFn and getModeFn are injectable for tests.
  * @returns {import('express').Router}
  */
-export function createProcessRouter(store, { maxConcurrent = config.maxConcurrentJobs, spawnFn } = {}) {
+export function createProcessRouter(store, {
+  maxConcurrent = config.maxConcurrentJobs,
+  spawnFn,
+  isEnabledFn = isEnabled,
+  getModeFn = getMode,
+} = {}) {
   const router = Router();
   let activeJobs = 0;
 
   /**
-   * POST /process/:filename?targetColor=RRGGBB&threshold=N
+   * POST /process/:filename
    *
-   * Validates the request, creates a job record with status `"processing"`,
-   * starts the Java processor as a detached background process, and returns 202.
+   * Without `mode`: behaves exactly as before — `targetColor` and `threshold` are required.
+   * With `mode`: requires the `modes` feature flag; validates mode-specific params:
+   *   - mode=color:  targetColor, threshold (same as no-mode)
+   *   - mode=click:  box (x,y,w,h integers with positive w and h)
    *
-   * @param {import('express').Request}  req
-   * @param {import('express').Response} res
-   * @returns {Promise<void>}
+   * @returns
    *   202 — `{ jobId: "<uuid>" }`
-   *   400 — `{ error: "..." }` for missing or invalid query params / filename
-   *   404 — `{ error: "Video not found" }` if the file does not exist
-   *   500 — `{ error: "Error starting job" }` on unexpected failure
+   *   400 — validation failure
+   *   404 — video not found
+   *   429 — too many concurrent jobs
+   *   500 — unexpected failure
    */
   router.post('/process/:filename', async (req, res) => {
     const { filename } = req.params;
-    const { targetColor, threshold } = req.query;
+    const { targetColor, threshold, mode, box } = req.query;
 
-    if (!targetColor || !threshold) {
-      return res.status(400).json({ error: 'Missing targetColor or threshold query parameter.' });
+    // A request with mode requires the `modes` feature flag.
+    if (mode) {
+      if (!isEnabledFn('modes')) {
+        return res.status(400).json({ error: 'modes feature is not enabled' });
+      }
+      if (!getModeFn(mode)) {
+        return res.status(400).json({ error: `Unknown mode: ${mode}` });
+      }
+      // The catalog also lists modes whose processor support is still being built (faces). A job
+      // for one of those would start and then fail, so refuse it up front.
+      if (!RUNNABLE_MODES.has(mode)) {
+        return res.status(400).json({ error: `Mode "${mode}" is not available yet.` });
+      }
     }
-    if (!isSafeFilename(filename) || !isValidColor(targetColor) || !isValidThreshold(threshold)) {
-      return res.status(400).json({
-        error: 'Invalid filename, targetColor (RRGGBB hex) or threshold (whole number).',
-      });
+
+    if (!isSafeFilename(filename)) {
+      return res.status(400).json({ error: 'Invalid filename.' });
+    }
+
+    // Mode-specific param validation
+    if (mode === 'click') {
+      if (!box) {
+        return res.status(400).json({ error: 'The click mode requires the box query parameter (x,y,w,h).' });
+      }
+      if (!isValidBox(box)) {
+        return res.status(400).json({ error: 'Invalid box: must be x,y,w,h integers with positive w and h.' });
+      }
+    } else if (mode === 'motion') {
+      // Motion has no settings. A color or box sent with it is simply not used.
+    } else {
+      // color mode (explicit or implicit) and no-mode: needs targetColor and threshold
+      if (!targetColor || !threshold) {
+        return res.status(400).json({ error: 'Missing targetColor or threshold query parameter.' });
+      }
+      if (!isValidColor(targetColor) || !isValidThreshold(threshold)) {
+        return res.status(400).json({
+          error: 'Invalid targetColor (RRGGBB hex) or threshold (whole number 0–441).',
+        });
+      }
     }
 
     const videoPath = path.join(config.videosDir, filename);
@@ -68,20 +112,26 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
 
     try {
       const jobId = uuidv4();
-      const outputPath = path.join(config.resultsDir, `${jobId}.csv`);
+
+      // Modes use TrackingApp and write two output files; no-mode uses VideoSummaryApp.
+      const outputPath = mode
+        ? path.join(config.resultsDir, `${jobId}.tracks.csv`)
+        : path.join(config.resultsDir, `${jobId}.csv`);
+      const summaryPath = mode
+        ? path.join(config.resultsDir, `${jobId}.summary.json`)
+        : undefined;
 
       await store.saveJob({
         jobId,
         status: 'processing',
         filename,
-        targetColor,
-        threshold,
+        ...(mode ? { mode } : {}),
+        ...(targetColor ? { targetColor } : {}),
+        ...(threshold ? { threshold } : {}),
         sessionId: req.sessionId,
         createdAt: new Date().toISOString(),
       });
 
-      // Wrap updateJob so the slot is freed when the job reaches a final status,
-      // even if the store write itself fails.
       async function updateJobTracked(id, changes) {
         try {
           return await store.updateJob(id, changes);
@@ -95,15 +145,17 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
         jarPath: config.jarPath,
         videoPath,
         outputPath,
+        summaryPath,
         targetColor,
         threshold,
+        mode,
+        box,
         updateJob: updateJobTracked,
         ...(spawnFn && { spawnFn }),
       });
 
       res.status(202).json({ jobId });
     } catch (err) {
-      // saveJob or a synchronous spawn failure: no job is running, so give the slot back.
       releaseSlot();
       res.status(500).json({ error: 'Error starting job' });
     }
@@ -112,16 +164,12 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
   /**
    * GET /process/:jobId/status
    *
-   * Returns the current state of a job created by POST /process.
-   * Only the session that started the job can read it; anyone else gets the
-   * same 404 as an unknown id, so job ids do not leak.
+   * Returns the current state of a job. Only the session that started the job can read it.
    *
-   * @param {import('express').Request}  req
-   * @param {import('express').Response} res
-   * @returns {Promise<void>}
+   * @returns
    *   200 — `{ status: "processing" }` / `{ status: "done", result }` / `{ status: "error", error }`
-   *   404 — `{ error: "Job ID not found" }` if the jobId is unknown
-   *   500 — `{ error: "Error fetching job status" }` on unexpected failure
+   *   404 — job not found or belongs to another session
+   *   500 — unexpected failure
    */
   router.get('/process/:jobId/status', async (req, res) => {
     try {

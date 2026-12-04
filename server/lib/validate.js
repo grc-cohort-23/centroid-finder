@@ -49,6 +49,22 @@ export function isValidThreshold(threshold) {
 }
 
 /**
+ * Returns true if `box` is a valid bounding box string in `x,y,w,h` format where w and h are
+ * positive integers. Used to validate the `box` query parameter of `POST /process?mode=click`.
+ *
+ * @param {unknown} box
+ * @returns {boolean}
+ */
+export function isValidBox(box) {
+  if (typeof box !== 'string') return false;
+  const parts = box.split(',');
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => Number(p.trim()));
+  if (nums.some((n) => !Number.isInteger(n) || isNaN(n))) return false;
+  return nums[2] > 0 && nums[3] > 0;
+}
+
+/**
  * Returns true if `id` matches the standard UUID v4 format.
  * Used by jobStore to reject obviously invalid jobIds before hitting the
  * filesystem.

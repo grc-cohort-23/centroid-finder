@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSafeFilename, isValidColor, isValidThreshold, isUuid } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox } from '../lib/validate.js';
 
 // --- isSafeFilename ---
 
@@ -132,4 +132,48 @@ test('isUuid rejects string without dashes', () => {
 
 test('isUuid rejects a short random string', () => {
   assert.ok(!isUuid('abc123'));
+});
+
+// --- isValidBox ---
+
+test('isValidBox accepts a well-formed x,y,w,h string', () => {
+  assert.ok(isValidBox('10,20,50,80'));
+});
+
+test('isValidBox accepts negative x and y', () => {
+  assert.ok(isValidBox('-5,0,10,10'));
+});
+
+test('isValidBox accepts w=1 and h=1', () => {
+  assert.ok(isValidBox('0,0,1,1'));
+});
+
+test('isValidBox rejects w=0', () => {
+  assert.ok(!isValidBox('0,0,0,10'));
+});
+
+test('isValidBox rejects h=0', () => {
+  assert.ok(!isValidBox('0,0,10,0'));
+});
+
+test('isValidBox rejects negative w', () => {
+  assert.ok(!isValidBox('0,0,-1,10'));
+});
+
+test('isValidBox rejects too few parts', () => {
+  assert.ok(!isValidBox('10,20,50'));
+});
+
+test('isValidBox rejects too many parts', () => {
+  assert.ok(!isValidBox('10,20,50,80,90'));
+});
+
+test('isValidBox rejects non-integer values', () => {
+  assert.ok(!isValidBox('10.5,20,50,80'));
+});
+
+test('isValidBox rejects non-string input', () => {
+  assert.ok(!isValidBox(42));
+  assert.ok(!isValidBox(null));
+  assert.ok(!isValidBox(undefined));
 });
