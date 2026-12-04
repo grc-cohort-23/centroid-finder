@@ -7,26 +7,42 @@ import java.util.List;
  *
  * This class reads frames from a VideoFrameGrabber and only processes a frame once its
  * timestamp reaches the next sampling target, since video frames do not always land on
- * exact interval boundaries. Each processed frame is passed to an ImageGroupFinder, which
- * returns its connected groups sorted largest first; the largest group's centroid becomes
- * that frame's result. If no group is found, the result's centroid is (-1, -1).
+ * exact interval boundaries. Each processed frame goes to a Detector and then a Tracker, and
+ * the centroid of the first track becomes that frame's result. If there is no track, the
+ * result's centroid is (-1, -1). With the ColorDetector and SingleTargetTracker this is the
+ * original pipeline: the largest group's centroid.
  */
 public class SamplingVideoGroupFinder implements VideoGroupFinder {
     private final VideoFrameGrabber grabber;
-    private final ImageGroupFinder imageGroupFinder;
+    private final Detector detector;
+    private final Tracker tracker;
     private final double intervalSeconds;
 
     /**
-     * Constructs a SamplingVideoGroupFinder using the given frame source, image group
-     * finder, and sampling interval.
+     * Constructs a SamplingVideoGroupFinder for the color pipeline: the image group finder is
+     * wrapped in a ColorDetector and the largest group is followed by a SingleTargetTracker.
      *
      * @param grabber the VideoFrameGrabber to pull frames from
      * @param imageGroupFinder the ImageGroupFinder used to find groups in a sampled frame
      * @param intervalSeconds the minimum number of seconds between sampled frames
      */
     public SamplingVideoGroupFinder(VideoFrameGrabber grabber, ImageGroupFinder imageGroupFinder, double intervalSeconds) {
+        this(grabber, new ColorDetector(imageGroupFinder), new SingleTargetTracker(), intervalSeconds);
+    }
+
+    /**
+     * Constructs a SamplingVideoGroupFinder using the given frame source, detector, tracker,
+     * and sampling interval.
+     *
+     * @param grabber the VideoFrameGrabber to pull frames from
+     * @param detector finds the things of interest in a sampled frame
+     * @param tracker turns the detections into tracks; use a new one for each video
+     * @param intervalSeconds the minimum number of seconds between sampled frames
+     */
+    public SamplingVideoGroupFinder(VideoFrameGrabber grabber, Detector detector, Tracker tracker, double intervalSeconds) {
         this.grabber = grabber;
-        this.imageGroupFinder = imageGroupFinder;
+        this.detector = detector;
+        this.tracker = tracker;
         this.intervalSeconds = intervalSeconds;
     }
 
@@ -54,9 +70,10 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
             }
             FrameData current = grabber.nextFrame();
 
-            List<Group> groups = imageGroupFinder.findConnectedGroups(current.frame());
+            List<Detection> detections = detector.detect(current.frame());
+            List<Track> tracks = tracker.update(current.timestamp(), detections);
 
-            Coordinate centroid = groups.isEmpty() ? new Coordinate(-1, -1) : groups.get(0).centroid();
+            Coordinate centroid = tracks.isEmpty() ? new Coordinate(-1, -1) : tracks.get(0).detection().centroid();
             results.add(new VideoResult(current.timestamp(), centroid));
 
             // The next row is at least intervalSeconds after this one. Counting from the frame's

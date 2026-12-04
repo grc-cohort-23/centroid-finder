@@ -205,4 +205,25 @@ public class SamplingVideoGroupFinderTest {
         assertEquals(2, results.size());
         assertEquals(2, grabber.nextFrameCalls);
     }
+
+    // A custom detector and tracker are used instead of the color pipeline: the row comes from
+    // the first track the tracker returns, and the tracker sees each sampled frame's timestamp
+    @Test
+    void customDetectorAndTracker_rowComesFromTheFirstTrack() {
+        List<Double> timestampsSeen = new java.util.ArrayList<>();
+        Detector detector = frame -> List.of(new Detection("face", 0.9, new Coordinate(1, 2), 5));
+        Tracker tracker = (timestamp, detections) -> {
+            timestampsSeen.add(timestamp);
+            return List.of(new Track(7, new Detection("face", 0.9, new Coordinate(30, 40), 5)));
+        };
+        StubGrabber grabber = new StubGrabber(List.of(new FrameData(image, 0.0), new FrameData(image, 0.5)));
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(grabber, detector, tracker, 0.5);
+
+        List<VideoResult> results = finder.findCentroids();
+
+        assertEquals(List.of(
+                new VideoResult(0.0, new Coordinate(30, 40)),
+                new VideoResult(0.5, new Coordinate(30, 40))), results);
+        assertEquals(List.of(0.0, 0.5), timestampsSeen);
+    }
 }
