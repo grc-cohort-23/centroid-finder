@@ -26,6 +26,8 @@ export const config = {
   resultsDir: fromRoot(process.env.RESULTS_DIR || 'results'),
   jobsDir: fromRoot(process.env.JOBS_DIR || 'jobs'),
   jarPath: fromRoot(process.env.JAR_PATH || 'processor/target/videoprocessor.jar'),
+  // Pre-built React frontend to serve in Docker. Leave absent in development.
+  frontendDist: fromRoot(process.env.FRONTEND_DIST || 'frontend-dist'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 200,
   maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS) || 2,
   // The session cookie is only marked Secure in production (it needs HTTPS).
