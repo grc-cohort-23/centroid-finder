@@ -1,6 +1,7 @@
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 
 /**
  * The tracking application: every mode, named flags, and the tracks CSV plus summary JSON
@@ -9,7 +10,7 @@ import java.io.UncheckedIOException;
  * Usage:
  *   java -cp videoprocessor.jar TrackingApp --input in.mp4 --output out.tracks.csv
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
- *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion needs nothing)
+ *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing)
  *
  * It sits next to {@link VideoSummaryApp}, which keeps its four positional arguments and its
  * {@code timestamp,x,y} CSV because the server and the tests depend on them. Both apps run the
@@ -44,6 +45,18 @@ public class TrackingApp {
      * @return {@link VideoSummaryApp#EXIT_OK} on success, otherwise a non-zero exit code
      */
     static int run(String[] args) {
+        return run(args, YuNetFaceDetector.defaultModelPath());
+    }
+
+    /**
+     * Runs the pipeline with the face model at a given path. Tests use this to check a missing
+     * model without touching the environment.
+     *
+     * @param args the command-line flags described in the class documentation
+     * @param faceModelPath where the YuNet model file is expected (only used by the faces mode)
+     * @return {@link VideoSummaryApp#EXIT_OK} on success, otherwise a non-zero exit code
+     */
+    static int run(String[] args, Path faceModelPath) {
         ArgumentParser.TrackingArguments arguments;
         try {
             arguments = ArgumentParser.parseTrackingArguments(args);
@@ -57,6 +70,14 @@ public class TrackingApp {
         String paramsJson;
         if (ArgumentParser.MODE_MOTION.equals(arguments.mode())) {
             detector = new MotionDetector();
+            paramsJson = "{}";
+        } else if (ArgumentParser.MODE_FACES.equals(arguments.mode())) {
+            try {
+                detector = new YuNetFaceDetector(faceModelPath);
+            } catch (ModelLoadException e) {
+                System.err.println("Error loading model: " + e.getMessage());
+                return EXIT_MODEL_FAILED;
+            }
             paramsJson = "{}";
         } else if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
             Box box = arguments.box();
@@ -72,7 +93,9 @@ public class TrackingApp {
         }
         // A tracker remembers earlier frames, so each run gets a new one. Motion can find several
         // moving things, so it needs ids per object; the other modes follow a single target.
-        Tracker tracker = ArgumentParser.MODE_MOTION.equals(arguments.mode())
+        boolean manyObjects = ArgumentParser.MODE_MOTION.equals(arguments.mode())
+                || ArgumentParser.MODE_FACES.equals(arguments.mode());
+        Tracker tracker = manyObjects
                 ? new IouTracker()
                 : new SingleTargetTracker();
 

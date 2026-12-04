@@ -51,3 +51,6 @@ jobs/
 server/results_dir/
 server/jobs_dir/
 test.csv
+
+# Model weights are downloaded by processor/scripts/download-models.sh, never committed
+processor/models/

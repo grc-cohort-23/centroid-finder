@@ -66,7 +66,7 @@ public final class ArgumentParser {
     /**
      * The named flags of {@link TrackingApp}, already checked.
      *
-     * @param mode the tracking mode id ("color", "click" or "motion")
+     * @param mode the tracking mode id ("color", "click", "motion" or "faces")
      * @param inputVideoPath the path of the video to read (not checked to exist here)
      * @param tracksCsvPath the path of the tracks CSV to write
      * @param summaryJsonPath the path of the summary JSON to write
@@ -81,7 +81,7 @@ public final class ArgumentParser {
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color|click|motion] "
+            + "--summary <summary.json> [--mode color|click|motion|faces] "
             + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
@@ -95,6 +95,9 @@ public final class ArgumentParser {
 
     /** Motion mode: reports everything that moves against a still background; needs no settings. */
     static final String MODE_MOTION = "motion";
+
+    /** Faces mode: finds faces with the YuNet model; needs no settings (only detection, never identity). */
+    static final String MODE_FACES = "faces";
 
     /** The usage line printed when the wrong number of arguments is given. */
     static final String VIDEO_USAGE =
@@ -179,7 +182,7 @@ public final class ArgumentParser {
         }
 
         String mode = flags.getOrDefault("--mode", MODE_COLOR);
-        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION)) {
+        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION) && !mode.equals(MODE_FACES)) {
             throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
         }
 
@@ -195,11 +198,11 @@ public final class ArgumentParser {
             }
         }
 
-        if (mode.equals(MODE_MOTION)) {
-            // Motion has no settings, so a flag meant for another mode is a mistake, not ignored.
+        if (mode.equals(MODE_MOTION) || mode.equals(MODE_FACES)) {
+            // These modes have no settings, so a flag meant for another mode is a mistake, not ignored.
             for (String other : new String[] {"--color", "--threshold", "--box"}) {
                 if (flags.containsKey(other)) {
-                    throw new ArgumentException(Problem.BAD_USAGE, "The motion mode does not use " + other + "\n" + TRACKING_USAGE);
+                    throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use " + other + "\n" + TRACKING_USAGE);
                 }
             }
             return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),

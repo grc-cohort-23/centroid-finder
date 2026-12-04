@@ -124,7 +124,7 @@ public class TrackingAppEndToEndTest {
     void run_badArguments_returnsTheMatchingExitCodes(@TempDir Path dir) {
         assertEquals(VideoSummaryApp.EXIT_USAGE, TrackingApp.run(new String[] {}));
         assertEquals(VideoSummaryApp.EXIT_USAGE, TrackingApp.run(flags(dir, "--fps", "0")));
-        assertEquals(VideoSummaryApp.EXIT_USAGE, TrackingApp.run(flags(dir, "--mode", "faces")));
+        assertEquals(VideoSummaryApp.EXIT_USAGE, TrackingApp.run(flags(dir, "--mode", "bugs")));
         String[] badColor = flags(dir);
         badColor[badColor.length - 3] = "red";
         assertEquals(VideoSummaryApp.EXIT_BAD_COLOR, TrackingApp.run(badColor));

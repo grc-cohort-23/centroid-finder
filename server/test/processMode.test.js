@@ -53,14 +53,15 @@ test('mode=motion needs no color, threshold or box and runs TrackingApp with --m
   assert.ok(!args.includes('--color') && !args.includes('--threshold') && !args.includes('--box'));
 });
 
-test('mode=faces is refused until the processor can run it', async () => {
+test('mode=faces needs no settings and runs TrackingApp with --mode faces', async () => {
   const { app, spawned } = makeApp();
 
-  const res = await supertest(app).post('/process/clip.mp4?mode=faces&targetColor=FF0000&threshold=10');
+  const res = await supertest(app).post('/process/clip.mp4?mode=faces');
 
-  assert.equal(res.status, 400);
-  assert.match(res.body.error, /not available yet/);
-  assert.equal(spawned.length, 0);
+  assert.equal(res.status, 202);
+  const args = spawned[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'faces');
+  assert.ok(!args.includes('--color') && !args.includes('--threshold') && !args.includes('--box'));
 });
 
 test('an unknown mode is refused', async () => {

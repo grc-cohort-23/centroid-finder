@@ -6,6 +6,8 @@ FROM maven:3.9-eclipse-temurin-21 AS jar-builder
 WORKDIR /build
 COPY processor/ processor/
 RUN mvn -f processor/pom.xml -B -DskipTests package
+# YuNet face model (not committed to the repo; checked against a SHA-256 hash).
+RUN bash processor/scripts/download-models.sh
 
 # ── Stage 2: runtime ────────────────────────────────────────────────────────
 # eclipse-temurin:21-jre-jammy = Java 21 JRE on Ubuntu 22.04 LTS
@@ -31,6 +33,7 @@ COPY server/ server/
 # Copy the assembled JAR from stage 1.
 COPY --from=jar-builder /build/processor/target/videoprocessor.jar \
      processor/target/videoprocessor.jar
+COPY --from=jar-builder /build/processor/models processor/models
 
 # Copy the pre-built frontend.
 # Before running `docker build`, build the frontend and copy its output here:

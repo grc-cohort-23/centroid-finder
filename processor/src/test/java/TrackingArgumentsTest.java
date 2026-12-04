@@ -57,7 +57,7 @@ public class TrackingArgumentsTest {
     @Test
     void unknownMode_orMissingModeSettings_isBadUsage() {
         assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(
-                "--input", "i", "--output", "o", "--summary", "s", "--mode", "faces"));
+                "--input", "i", "--output", "o", "--summary", "s", "--mode", "bugs"));
         assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(
                 "--input", "i", "--output", "o", "--summary", "s", "--color", "FF0000"));
         assertEquals(ArgumentParser.Problem.BAD_USAGE, problemFor(

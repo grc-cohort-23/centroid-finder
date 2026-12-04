@@ -29,6 +29,10 @@ jobs:
       - name: Install GTK 2 for OpenCV
         run: sudo apt-get update && (sudo apt-get install -y libgtk2.0-0t64 || sudo apt-get install -y libgtk2.0-0)
 
+      # The face detector tests need the YuNet model, which is downloaded rather than committed.
+      - name: Download models
+        run: bash processor/scripts/download-models.sh
+
       # -B = batch mode (no color, no interactive prompts — cleaner CI output)
       - name: Run mvn test
         run: mvn -B test
