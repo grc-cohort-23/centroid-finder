@@ -22,6 +22,7 @@ router.get('/api/videos', async (req, res) => {
   try {
     const files = await readdir(config.videosDir);
     const videos = files.filter((f) =>
+      !f.startsWith('.tmp-') &&
       VIDEO_EXTENSIONS.includes(path.extname(f).toLowerCase())
     );
     res.json(videos);
