@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `KalmanBox`: 8-state constant-velocity Kalman filter for a bounding box; designed to be reused by the 3D tracker (D-B8).
+- `ByteTrackTracker`: multi-object tracker implementing the ByteTrack algorithm — Kalman-filter predictions plus greedy two-pass IoU matching (high-confidence detections first, then low-confidence detections against unmatched tracks).
 - `CHANGELOG.md`, `docs/BRANCHING.md` and the shared `CLAUDE.md`: branching, release and versioning policy for both partners and their agents.
 - `Dockerfile` and `.dockerignore`: one container that builds the JAR and serves both the API and a pre-built frontend from Express with an SPA fallback.
 - `server/lib/features.js`: `isEnabled(name)` and `parseFeatureFlags(raw)` read feature flags from the `FEATURES` env var (comma-separated, case-insensitive).
