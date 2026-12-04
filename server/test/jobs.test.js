@@ -35,7 +35,7 @@ async function seedJob(store, jobId, sessionId, createdAt) {
   await store.saveJob({
     jobId,
     status: 'done',
-    video: 'clip.mp4',
+    filename: 'clip.mp4',
     targetColor: 'ff0000',
     threshold: '50',
     sessionId,
@@ -101,6 +101,21 @@ test("GET /api/jobs shows only the caller's own jobs when both sessions have som
   assert.ok(ids.includes(idA));
   assert.equal(ids.includes(idB), false);
 });
+
+test('GET /api/jobs returns jobs with a filename field, not video', async () => {
+  const store = createFileJobStore({ jobsDir });
+  const app = createApp({ store });
+  const id = `${BASE}G`;
+  await seedJob(store, id, SESSION_A, '2026-01-01T00:06:00.000Z');
+
+  const res = await getJobsAs(app, SESSION_A);
+  assert.equal(res.status, 200);
+  const job = res.body.find((j) => j.jobId === id);
+  assert.ok(job, 'job should be in the response');
+  assert.equal(job.filename, 'clip.mp4', 'filename field must be present');
+  assert.equal(job.video, undefined, 'video field must not be present');
+});
+
 
 test('GET /api/jobs ignores old jobs saved without a sessionId', async () => {
   const store = createFileJobStore({ jobsDir });
