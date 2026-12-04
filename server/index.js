@@ -3,6 +3,9 @@ import { config } from './config.js';
 import { createFileJobStore } from './lib/jobStore.js';
 import { createApp } from './app.js';
 
+// All three folders may be missing on a fresh clone with no .env; the video list and uploads need
+// the videos one too, and would answer 500 without it.
+await mkdir(config.videosDir, { recursive: true });
 await mkdir(config.jobsDir, { recursive: true });
 await mkdir(config.resultsDir, { recursive: true });
 
