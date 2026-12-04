@@ -2,6 +2,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.function.Function;
 
 /**
  * The tracking application: every mode, named flags, and the tracks CSV plus summary JSON
@@ -19,10 +20,11 @@ import java.nio.file.Path;
  *
  * Exit codes are the ones in {@link VideoSummaryApp} (0 ok, 1 usage, 2 bad threshold, 3 bad
  * color, 4 video won't open, 5 decode failed, 6 output write failed) plus
- * {@value #EXIT_MODEL_FAILED}: a model file is missing or failed to load. Errors go to stderr.
+ * {@value #EXIT_MODEL_FAILED}: a model file is missing, or a model or native library (OpenCV) failed to
+ * load. Errors go to stderr.
  */
 public class TrackingApp {
-    /** Exit code: a model file is missing or could not be loaded. */
+    /** Exit code: a model file is missing, or a model or native library could not be loaded. */
     static final int EXIT_MODEL_FAILED = 7;
 
     /**
@@ -57,6 +59,21 @@ public class TrackingApp {
      * @return {@link VideoSummaryApp#EXIT_OK} on success, otherwise a non-zero exit code
      */
     static int run(String[] args, Path faceModelPath) {
+        return run(args, arguments -> createSetup(arguments, faceModelPath));
+    }
+
+    /** The detector for a run and the parameters it ran with, as the summary JSON reports them. */
+    record Setup(Detector detector, String paramsJson) {}
+
+    /**
+     * Runs the pipeline with a given way of building the detector. Tests use this to check how a
+     * detector that cannot start is reported.
+     *
+     * @param args the command-line flags described in the class documentation
+     * @param setupFactory builds the detector and parameters for the checked arguments
+     * @return {@link VideoSummaryApp#EXIT_OK} on success, otherwise a non-zero exit code
+     */
+    static int run(String[] args, Function<ArgumentParser.TrackingArguments, Setup> setupFactory) {
         ArgumentParser.TrackingArguments arguments;
         try {
             arguments = ArgumentParser.parseTrackingArguments(args);
@@ -65,31 +82,20 @@ public class TrackingApp {
             return exitCodeFor(e.getProblem());
         }
 
-        // Build the detector and params JSON for the requested mode.
+        // Build the detector and params JSON for the requested mode. Loading a model or OpenCV's
+        // native libraries can fail here, and that is reported as exit code 7, not a bare crash.
         Detector detector;
         String paramsJson;
-        if (ArgumentParser.MODE_MOTION.equals(arguments.mode())) {
-            detector = new MotionDetector();
-            paramsJson = "{}";
-        } else if (ArgumentParser.MODE_FACES.equals(arguments.mode())) {
-            try {
-                detector = new YuNetFaceDetector(faceModelPath);
-            } catch (ModelLoadException e) {
-                System.err.println("Error loading model: " + e.getMessage());
-                return EXIT_MODEL_FAILED;
-            }
-            paramsJson = "{}";
-        } else if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
-            Box box = arguments.box();
-            detector = new ClickDetector(box);
-            paramsJson = String.format("{ \"box\": \"%d,%d,%d,%d\" }",
-                    box.x(), box.y(), box.width(), box.height());
-        } else {
-            ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
-            ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, arguments.targetColor(), arguments.threshold());
-            ImageGroupFinder imageGroupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
-            detector = new ColorDetector(imageGroupFinder);
-            paramsJson = String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold());
+        try {
+            Setup setup = setupFactory.apply(arguments);
+            detector = setup.detector();
+            paramsJson = setup.paramsJson();
+        } catch (ModelLoadException e) {
+            System.err.println("Error loading model: " + e.getMessage());
+            return EXIT_MODEL_FAILED;
+        } catch (LinkageError e) {
+            System.err.println(nativeLibraryMessage(e));
+            return EXIT_MODEL_FAILED;
         }
         // A tracker remembers earlier frames, so each run gets a new one. Motion can find several
         // moving things, so it needs ids per object; the other modes follow a single target.
@@ -114,6 +120,11 @@ public class TrackingApp {
         } catch (ModelLoadException e) {
             closeDetector(detector);
             System.err.println("Error loading model: " + e.getMessage());
+            return EXIT_MODEL_FAILED;
+        } catch (LinkageError e) {
+            // OpenCV's natives load on first use, which is inside the frame loop.
+            closeDetector(detector);
+            System.err.println(nativeLibraryMessage(e));
             return EXIT_MODEL_FAILED;
         } catch (UncheckedIOException e) {
             closeDetector(detector);
@@ -149,6 +160,49 @@ public class TrackingApp {
             case BAD_THRESHOLD -> VideoSummaryApp.EXIT_BAD_THRESHOLD;
             case BAD_COLOR -> VideoSummaryApp.EXIT_BAD_COLOR;
         };
+    }
+
+    /**
+     * Builds the stderr line for a native library that would not load, with the cause. The
+     * original error is a stack trace that the server logs but does not show the user, so the
+     * one line has to say what failed.
+     *
+     * @param error the UnsatisfiedLinkError or NoClassDefFoundError that was thrown
+     * @return one line naming the problem and the underlying reason
+     */
+    static String nativeLibraryMessage(LinkageError error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return "Error loading native libraries (OpenCV): " + root.getClass().getSimpleName() + ": " + root.getMessage();
+    }
+
+    /**
+     * Builds the detector for the checked arguments.
+     *
+     * @param arguments the checked command-line flags
+     * @param faceModelPath where the YuNet model file is expected (only used by the faces mode)
+     * @return the detector and the parameters to put in the summary
+     * @throws ModelLoadException if a model file is missing or cannot be loaded
+     */
+    static Setup createSetup(ArgumentParser.TrackingArguments arguments, Path faceModelPath) {
+        if (ArgumentParser.MODE_MOTION.equals(arguments.mode())) {
+            return new Setup(new MotionDetector(), "{}");
+        }
+        if (ArgumentParser.MODE_FACES.equals(arguments.mode())) {
+            return new Setup(new YuNetFaceDetector(faceModelPath), "{}");
+        }
+        if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
+            Box box = arguments.box();
+            return new Setup(new ClickDetector(box),
+                    String.format("{ \"box\": \"%d,%d,%d,%d\" }", box.x(), box.y(), box.width(), box.height()));
+        }
+        ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
+        ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, arguments.targetColor(), arguments.threshold());
+        ImageGroupFinder imageGroupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
+        return new Setup(new ColorDetector(imageGroupFinder),
+                String.format("{ \"color\": \"%06X\", \"threshold\": %d }", arguments.targetColor(), arguments.threshold()));
     }
 
     private static void closeDetector(Detector detector) {

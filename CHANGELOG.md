@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - CI now also runs on pull requests into and pushes to the `next` integration branch.
 
 ### Fixed
+- `TrackingApp` reports OpenCV native libraries that will not load as one readable stderr line and exit code 7 (the same code as a missing model), instead of dying with an uncaught error and exit code 1, which is the "usage" code.
 - The server creates its `videos/` folder on start, like `results/` and `jobs/`. On a fresh clone with no `.env`, `GET /api/videos` answered 500 "Error reading video directory" and uploads had nowhere to go.
 - The sampler no longer skips frames that are exactly on schedule because of a floating-point rounding error (visible at 10 frames per second, where a third of the frames were dropped).
 
