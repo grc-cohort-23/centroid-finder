@@ -73,7 +73,7 @@ export function createProcessRouter(store, { maxConcurrent = config.maxConcurren
       await store.saveJob({
         jobId,
         status: 'processing',
-        video: filename,
+        filename,
         targetColor,
         threshold,
         sessionId: req.sessionId,
