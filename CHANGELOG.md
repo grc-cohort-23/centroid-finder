@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+Multi-mode tracking, phase 1: the backend can now track by color (as before), by motion, by faces and by a box drawn on the first frame, and writes a tracks CSV and summary JSON for the new modes. Not in this release: any feature flag that is still off (`modes` is the one the demo needs; the ByteTrack tracker is built and tested but not used by a mode yet).
+
 ### Added
 - `KalmanBox`: 8-state constant-velocity Kalman filter for a bounding box; designed to be reused by the 3D tracker (D-B8).
 - `ByteTrackTracker`: multi-object tracker implementing the ByteTrack algorithm — Kalman-filter predictions plus greedy two-pass IoU matching (high-confidence detections first, then low-confidence detections against unmatched tracks).
