@@ -1,5 +1,5 @@
 import {describe, it, expect} from "vitest";
-import { buildJarArgs, runInBackground, statusFromExitCode } from "./jarRunner.js";
+import { buildJarArgs, buildSpeedArgs, runInBackground, SPEED_APP_CLASS, statusFromExitCode } from "./jarRunner.js";
 
 describe("buildJarArgs", () => {
     it("puts the arguments in the order the JAR expects", () => {
@@ -11,6 +11,24 @@ describe("buildJarArgs", () => {
 
         // Assert
         expect(args).toEqual(["-jar", jarPath, "/videos/intro.mp4", "/results/abc.csv", "ff0000", "120"]);
+    });
+});
+
+describe("buildSpeedArgs", () => {
+    it("runs SpeedDirectionApp from the JAR with the input and output CSVs", () => {
+        // Arrange
+        const jarPath = "/jars/videoprocessor.jar";
+
+        // Act
+        const args = buildSpeedArgs(jarPath, "/results/abc-raw.csv", "/results/abc.csv");
+
+        // Assert
+        expect(args).toEqual([
+            "-cp", jarPath,
+            "io.github.nadia5129.centroidfinder.SpeedDirectionApp",
+            "/results/abc-raw.csv", "/results/abc.csv",
+        ]);
+        expect(SPEED_APP_CLASS).toBe("io.github.nadia5129.centroidfinder.SpeedDirectionApp");
     });
 });
 

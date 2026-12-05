@@ -15,6 +15,15 @@ export function buildJarArgs(
     return ["-jar", jarPath, inputPath, outputCsv, targetColor, threshold];
 }
 
+// The Java class (inside the JAR) that adds speed and direction to a seconds,x,y CSV
+export const SPEED_APP_CLASS = "io.github.nadia5129.centroidfinder.SpeedDirectionApp";
+
+// Builds the arguments for: java -cp <jarPath> <SPEED_APP_CLASS> <inputCsv> <outputCsv>
+// -cp (instead of -jar) lets us pick a class that isn't the JAR's main class.
+export function buildSpeedArgs(jarPath: string, inputCsv: string, outputCsv: string): string[] {
+    return ["-cp", jarPath, SPEED_APP_CLASS, inputCsv, outputCsv];
+}
+
 // Starts a program in the background, so the server doesn't wait for it to finish.
 // When the program is done, onExit gets its exit code (0 = success, anything else = failed).
 // If the program can't start at all (like java isn't installed), onExit gets null.
