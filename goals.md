@@ -1,8 +1,9 @@
 Easy: 
 - Customizing borders, new css theme
+**DONE**
 - Let users choose how often the video is sampled, instead of always sampling once per second.
 
-
+**DONE**
 Goal: how many seconds that color appear (front end shows up), processing history, video uploads 
 
 - Allow users to upload their own videos instead of manually adding them to the server's videos folder.
