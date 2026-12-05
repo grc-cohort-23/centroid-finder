@@ -53,7 +53,16 @@ test("passes the JAR path and job settings as arguments", async () => {
   await run(fakeJava('echo "$@" >&2\nexit 0'));
 
   expect(fs.readFileSync(logPath, "utf8").trim()).toBe(
-    "-jar /fake/videoprocessor.jar /videos/ensantina.mp4 /results/job-1.csv 5C0005 80"
+    "-jar /fake/videoprocessor.jar /videos/ensantina.mp4 /results/job-1.csv 5C0005 80 1"
+  );
+});
+
+test("passes the sampling interval to the JAR when one is given", async () => {
+  const runProcessor = createProcessorRunner("/fake/videoprocessor.jar", fakeJava('echo "$@" >&2\nexit 0'));
+  await new Promise((resolve) => runProcessor({ ...JOB, interval: 0.5, logPath }, resolve));
+
+  expect(fs.readFileSync(logPath, "utf8").trim()).toBe(
+    "-jar /fake/videoprocessor.jar /videos/ensantina.mp4 /results/job-1.csv 5C0005 80 0.5"
   );
 });
 
