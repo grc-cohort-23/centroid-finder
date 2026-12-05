@@ -2,20 +2,90 @@
 
 ## Overview
 
-Centroid Finder is a video processing application that tracks the position of the largest group of pixels matching a selected color. The project was originally developed to track the movement of a salamander throughout a video.
+Centroid Finder is a full-stack video processing application designed to track the movement of an object based on its color. 
+Users can select a video, configure a target color and threshold, preview detection results, and export the object's coordinates over time as a CSV file.
 
-The application is split into two main parts:
+## Application Demo
 
-- **Java Video Processor:** Reads a video, samples one frame per second, finds the largest matching color group, and writes its centroid coordinates to a CSV file.
-- **Express Server:** Provides API endpoints for selecting videos, generating thumbnails, starting processing jobs, checking job status, and downloading CSV results.
+![Centroid Finder Demo](https://raw.githubusercontent.com/kacastillo/centroid-finder-frontend/main/docs/centroid_demo.gif)
 
-The Java processor handles all image processing and graph-search algorithms. The Express server handles requests, input validation, file storage, and communication with the Java processor.
+The demonstration showcases the frontend interface and its integration with the Express REST API and Java video processor.
 
+## Repositories
+
+| Repository | Description |
+| --- | --- |
+| [Centroid Finder](https://github.com/kacastillo/centroid-finder) | Java video processor and Express REST API |
+| [Centroid Finder Frontend](https://github.com/kacastillo/centroid-finder-frontend) | React frontend and interactive image processing interface |
+
+## Features
+
+- Color-based object tracking
+- Configurable RGB target color and distance threshold
+- Image binarization
+- Connected-component detection using depth-first search
+- Centroid calculation
+- Video sampling at one-second intervals
+- Video thumbnail generation
+- Interactive image processing preview
+- Eyedropper color selection
+- Asynchronous video processing
+- Processing job status tracking
+- CSV result generation and download
+- Input validation and error handling
+- Automated unit and integration tests
+
+## System Architecture
+
+The application consists of three main components: a React frontend, an Express REST API, and a Java video processor.
+
+```mermaid
+flowchart TD
+    A[React Frontend] <-->|HTTP Requests| B[Express REST API]
+    B --> C[FFmpeg Thumbnail Generation]
+    B --> D[Java Video Processor]
+    D --> E[Color Distance Calculation]
+    E --> F[Image Binarization]
+    F --> G[Connected Component Detection]
+    G --> H[Centroid Calculation]
+    H --> I[CSV Output]
+    I --> B
+    B --> J[Job Status and Results]
+    J --> A
+```
+
+### React Frontend
+
+Provides an interactive interface for selecting videos, adjusting detection settings, previewing matching pixels, monitoring processing jobs, and downloading results.
+
+### Express Server
+
+Acts as the communication layer between the frontend and Java processor. It validates requests, generates thumbnails, manages processing jobs, and serves generated CSV files.
+
+### Java Video Processor
+
+Performs video decoding, frame sampling, image binarization, connected-component detection, centroid calculation, and CSV generation.
+
+## Technology Stack
+
+| Component | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Material UI, React Router |
+| Backend | Node.js, Express, dotenv |
+| Video Processing | Java, JavaCV, FFmpeg |
+| Build Tools | Maven, npm |
+| Java Testing | JUnit |
+| Backend Testing | Jest, Supertest |
+| Frontend Testing | Mocha, Cypress |
+| Version Control | Git, GitHub |
 
 ## Project Structure
 
 ```text
 centroid-finder/
+├── .github/
+│   └── workflows/
+├── docs/
 ├── processor/
 │   ├── src/
 │   │   ├── main/java/
@@ -23,121 +93,237 @@ centroid-finder/
 │   └── pom.xml
 ├── server/
 │   ├── src/
-│   │   ├── app.js
-│   │   ├── config.js
-│   │   ├── routes.js
-│   │   └── services.js
 │   ├── index.js
-│   └── package.json
+│   ├── package.json
+│   └── postman_collection.json
 ├── videos/
 ├── results/
 ├── jobs/
-├── docs/
-├── .env
+├── LICENSE
 ├── README.md
 ├── plan.md
 └── serverPlan.md
 ```
 
-- `processor/`: Contains the Java video processing application and its unit tests.
-- `server/`: Contains the Express server and its tests.
-- `videos/`: Stores videos available for processing.
-- `results/`: Stores generated CSV files.
-- `jobs/`: Stores job status information and error logs.
-- `docs/`: Contains project diagrams and images.
-- `plan.md`: Contains the Java processor design and validation results.
-- `serverPlan.md`: Contains the server design and implementation plan.
+The `videos`, `results`, and `jobs` directories are used for local application data and may not exist immediately after cloning the repository.
 
-## Installation and Build
+## Prerequisites
 
-### 1. Build the Java Processor
+Install the following before running the application:
 
-From the root of the repository, run:
+- Java Development Kit
+- Apache Maven
+- Node.js and npm
+- FFmpeg
+- Git
+
+## Installation and Setup
+
+### 1. Clone the Repositories
 
 ```bash
-cd processor
-mvn package
+git clone https://github.com/kacastillo/centroid-finder.git
+git clone https://github.com/kacastillo/centroid-finder-frontend.git
 ```
 
-Maven downloads the required dependencies, compiles the Java code, runs the tests, and packages the application into a JAR file.
+Recommended directory structure:
 
-The generated JAR is located at:
+```text
+workspace/
+├── centroid-finder/
+└── centroid-finder-frontend/
+```
+
+### 2. Build the Java Processor
+
+```bash
+cd centroid-finder/processor
+mvn clean package
+```
+
+The executable JAR will be available at:
 
 ```text
 processor/target/videoprocessor.jar
 ```
 
-### 2. Install Server Dependencies
+Maven compiles the application, resolves dependencies, executes tests, and generates the executable JAR.
 
-From the root of the repository, run:
+### 3. Add Video Files
+
+From the processor directory:
 
 ```bash
-cd server
-npm install
+cd ..
+mkdir -p videos
 ```
 
-This installs Express, dotenv, Jest, Supertest, and the other required dependencies.
+Place the videos you want to process inside the `videos` directory.
 
-### 3. Add Videos
-The server supports the following video file extensions:
+Supported video extensions include:
 
 - `.mp4`
 - `.mov`
 - `.avi`
 - `.mkv`
 
-File extensions are case-insensitive.
+Video files must currently be added manually. Uploading videos through the frontend is not supported.
 
-Video uploads are not currently supported through the API. Videos must be added to the folder manually.
+### 4. Start the Express Server
 
-### Arguments
-
-| Argument | Description |
-|---|---|
-| `inputPath` | Path to the input video file |
-| `outputCsv` | Path where the generated CSV will be saved |
-| `targetColor` | Six-digit hexadecimal RGB color, with an optional leading `#` |
-| `threshold` | Whole number between 0 and 442 representing the allowed color distance |
-
-### Example
+From the backend repository root:
 
 ```bash
-java -jar target/videoprocessor.jar ../videos/ensantina.mp4 output.csv 5C0005 80
+cd server
+npm install
+npm run dev
 ```
 
-This command processes `ensantina.mp4`, searches for pixels matching the color `5C0005` using a threshold of `80`, and writes the results to `output.csv`.
+Alternatively:
 
-### Color Threshold
+```bash
+npm start
+```
 
-The threshold determines how close a pixel's color must be to the selected target color.
+The backend is available at:
 
-A smaller threshold matches fewer colors, while a larger threshold allows more colors to match.
+http://localhost:3000
 
-The maximum possible Euclidean distance between two RGB colors is approximately 441.67. Therefore, the maximum accepted threshold is 442.
+### 5. Start the React Frontend
 
-A pixel matches when its color distance is strictly less than the threshold.
+Open a separate terminal and navigate to the frontend repository:
 
-## CSV Output Format
+```bash
+cd centroid-finder-frontend
+npm install
+npm run dev:api
+```
 
-The video processor samples one frame per second and writes one row for each sampled frame.
+Open the application in your browser:
 
-The CSV contains three columns:
+http://localhost:5173/videos
+
+Both the backend and frontend must remain running when using the real API.
+
+## Using the Application
+
+1. Open the frontend in your browser.
+2. Select a video from the available videos.
+3. Choose a target color using the color picker or eyedropper.
+4. Adjust the threshold to improve object detection.
+5. Review the binarized image and detected centroid.
+6. Submit the video for processing.
+7. Wait for the processing job to complete.
+8. Download the generated CSV file.
+
+## Video Processing Algorithm
+
+### 1. Frame Sampling
+
+The Java processor extracts frames from the input video at one-second intervals.
+
+### 2. Euclidean Color Distance
+
+Each pixel is compared against the selected RGB target color.
+
+The distance is calculated using:
 
 ```text
-seconds,x,y
+distance = sqrt(
+    (R1 - R2)^2 +
+    (G1 - G2)^2 +
+    (B1 - B2)^2
+)
 ```
 
-The actual CSV file does not contain a header row.
+A lower threshold produces stricter color matching, while a higher threshold includes a wider range of colors.
+
+The accepted threshold range is 0 through 442.
+
+### 3. Image Binarization
+
+Pixels whose color distance is strictly below the threshold are classified as matching pixels. All remaining pixels are classified as background.
+
+### 4. Connected Component Detection
+
+Depth-first search (DFS) identifies connected groups of matching pixels.
+
+The largest connected group is selected as the detected object.
+
+### 5. Centroid Calculation
+
+The centroid represents the average position of the pixels belonging to the selected group.
+
+```text
+centroidX = sum of x coordinates / number of pixels
+centroidY = sum of y coordinates / number of pixels
+```
+
+When no matching group exists, the processor records `-1` for both coordinates.
+
+### 6. CSV Generation
+
+The timestamp and centroid coordinates are written to a CSV file for further analysis.
+
+## Command-Line Usage
+
+The Java processor can also run independently without the frontend or Express server.
+
+From the `processor` directory:
+
+```bash
+java -jar target/videoprocessor.jar \
+  ../videos/ensantina.mp4 \
+  output.csv \
+  5C0005 \
+  80
+```
+
+### Command-Line Arguments
+
+| Argument | Description |
+| --- | --- |
+| `inputPath` | Input video location |
+| `outputCsv` | Destination of the CSV file |
+| `targetColor` | Six-digit hexadecimal RGB color |
+| `threshold` | Integer between 0 and 442 |
+
+The target color may include an optional leading `#`. Quote the value when using it in a shell.
+
+## REST API
+
+Base URL:
+
+```text
+http://localhost:3000
+```
+
+### Available Endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/videos` | Retrieve available videos |
+| GET | `/thumbnail/:filename` | Retrieve a JPEG preview |
+| POST | `/process/:filename` | Create a processing job |
+| GET | `/process/:jobId/status` | Retrieve processing status |
+| GET | `/results/:jobId.csv` | Download a generated CSV |
+
+### Retrieve Available Videos
+
+```bash
+curl http://localhost:3000/api/videos
+```
+
+
+Each row contains three values:
 
 | Column | Description |
-|---|---|
-| `seconds` | Time in seconds from the beginning of the video |
-| `x` | Horizontal coordinate of the largest matching group's centroid |
-| `y` | Vertical coordinate of the largest matching group's centroid |
+| --- | --- |
+| `seconds` | Timestamp in seconds |
+| `x` | Horizontal centroid coordinate |
+| `y` | Vertical centroid coordinate |
 
-If no matching group is found, both coordinates are recorded as `-1`.
-
-### Example Output
+Example output:
 
 ```csv
 0.000,412,233
@@ -147,251 +333,31 @@ If no matching group is found, both coordinates are recorded as `-1`.
 4.000,417,236
 ```
 
-In this example, no matching group was found at the two-second mark.
+The generated CSV does not include a header row.
 
-Timestamps are written with three decimal places.
+A coordinate pair of `-1,-1` indicates that no matching object was detected at that timestamp.
 
-## Running the Server
+## Validation and Error Handling
 
-Make sure the Java JAR has been built and the server dependencies have been installed.
+The backend validates:
 
-From the root of the repository, run:
+- Video filenames and supported extensions
+- Video file existence
+- Hexadecimal color formatting
+- Threshold range and integer formatting
+- Missing or repeated query parameters
+- Processing job identifiers
 
-```bash
-cd server
-npm start
-npm run dev
-```
-## API Endpoints
+Processing failures are recorded and returned through the job status endpoint.
 
-The server provides four main API endpoints.
+## Current Limitations
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/videos` | Returns available video filenames |
-| GET | `/thumbnail/:filename` | Returns a video thumbnail |
-| POST | `/process/:filename` | Starts a video processing job |
-| GET | `/process/:jobId/status` | Returns the current status of a job |
+- Videos must be manually placed in the server's video directory.
+- Detection depends on the selected color and threshold.
+- Objects with similar colors may interfere with detection.
+- Lighting changes can affect tracking accuracy.
+- Only the largest matching connected group is tracked.
+- Frames are sampled once per second.
+- The frontend preview uses the first frame rather than the entire video.
 
-### GET /thumbnail/:filename
 
-Returns the first frame of the selected video as a JPEG image.
-
-The server uses FFmpeg to generate the thumbnail.
-
-**Example request:**
-
-```bash
-curl http://localhost:3000/thumbnail/ensantina.mp4 -o thumbnail.jpg
-```
-
-**Response:**
-
-```text
-Content-Type: image/jpeg
-```
-
-**Possible status codes:**
-
-- `200`: Thumbnail generated successfully.
-- `400`: Invalid filename, unsupported extension, or the requested path is not a regular file.
-- `500`: The video could not be accessed or the thumbnail could not be generated.
-
-### POST /process/:filename
-
-Starts a video processing job using the selected video, target color, and threshold.
-
-Processing runs in the background, allowing the server to respond without waiting for the Java processor to finish.
-
-**Query parameters:**
-
-| Parameter | Required | Description |
-|---|---|---|
-| `targetColor` | Yes | Six-digit hexadecimal RGB color |
-| `threshold` | Yes | Whole number between 0 and 442 |
-
-**Example request:**
-
-```bash
-curl -X POST "http://localhost:3000/process/ensantina.mp4?targetColor=5C0005&threshold=80"
-```
-
-**Example response (202 Accepted):**
-
-```json
-{
-  "jobId": "123e4567-e89b-12d3-a456-426614174000"
-}
-```
-
-Each processing job receives a unique ID. The ID is used to check the job's status and identify its result file.
-
-Before starting a job, the server validates that:
-
-- The filename is valid and has a supported video extension.
-- The requested video exists and is a regular file.
-- The target color contains six hexadecimal digits, with an optional leading `#`.
-- The threshold is a whole number between 0 and 442.
-- The required query parameters are provided and are not repeated.
-
-**Example error response (400 Bad Request):**
-
-```json
-{
-  "error": "threshold must be a whole number between 0 and 442."
-}
-```
-
-**Possible status codes:**
-
-- `202`: Processing job accepted.
-- `400`: Invalid input or missing video.
-- `500`: The server could not start the job.
-
-### GET /process/:jobId/status
-
-Returns the current status of a video processing job.
-
-**Example request:**
-
-```bash
-curl http://localhost:3000/process/123e4567-e89b-12d3-a456-426614174000/status
-```
-
-A job can have one of three statuses: `processing`, `done`, or `error`.
-
-**Processing:**
-
-```json
-{
-  "status": "processing"
-}
-```
-
-The Java processor is still running.
-
-**Done:**
-
-```json
-{
-  "status": "done",
-  "result": "/results/123e4567-e89b-12d3-a456-426614174000.csv"
-}
-```
-
-The processor completed successfully, and the CSV file is available for download.
-
-**Error:**
-
-```json
-{
-  "status": "error",
-  "error": "Error processing video: processor exited with code 1"
-}
-```
-
-The processing job failed.
-
-**Possible status codes:**
-
-- `200`: Job status returned successfully, including failed processing jobs.
-- `404`: The job ID is invalid or does not exist.
-- `500`: The server could not retrieve the job status.
-
-### Downloading Results
-
-After a job finishes successfully, its status response contains a path to the generated CSV file.
-
-The results directory is served using `express.static`, so there is no separate download endpoint.
-
-**Example:**
-
-```bash
-curl http://localhost:3000/results/123e4567-e89b-12d3-a456-426614174000.csv -o output.csv
-```
-
-Replace the example job ID with the ID returned by your processing request.
-
-## Job Storage and Error Handling
-
-Each processing request creates a JSON file in the `jobs/` directory.
-
-The job file stores information such as:
-
-- Job status
-- Selected video
-- Target color
-- Threshold
-- Result file location
-- Error message, if processing failed
-
-Each job also has its own CSV output file:
-
-```text
-results/<jobId>.csv
-```
-
-Using unique filenames allows the same video to be processed multiple times without overwriting previous results.
-
-The Java processor's standard error output is saved to:
-
-```text
-jobs/<jobId>.log
-```
-
-If processing fails, the server uses the processor's exit code and the last available error message to explain the failure.
-
-When the server restarts, unfinished jobs are marked as errors so clients do not wait indefinitely for results.
-
-### Java Tests
-
-The Java processor uses JUnit to test image processing, argument validation, color distance calculations, centroid tracking, CSV generation, and video processing.
-
-From the root of the repository, run:
-
-```bash
-cd processor
-mvn test
-```
-
-To clean previously compiled files before running tests:
-
-```bash
-mvn clean test
-```
-
-Maven also runs the tests when building the JAR using `mvn package`.
-
-### JavaScript Tests
-
-The Express server uses Jest and Supertest.
-
-The tests cover:
-
-- API endpoints
-- Video filename validation
-- Color and threshold validation
-- Job creation and status updates
-- Job file storage
-- Processor execution and error handling
-- Thumbnail responses
-
-From the root of the repository, run:
-
-```bash
-cd server
-npm test
-```
-
-The server tests use fake processor and thumbnail functions, temporary directories, and test files. This allows the API behavior to be tested without processing real videos.
-
-### Manual API Testing
-
-The API can also be tested manually using Postman.
-
-A Postman collection is available at:
-
-```text
-server/postman_collection.json
-```
-A complete manual test should include listing videos, retrieving a thumbnail, starting a processing job, checking its status, and downloading the generated CSV.
