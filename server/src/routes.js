@@ -15,6 +15,8 @@ const {
   findCachedResult,
 } = require("./resultCache");
 
+const { readDetectionStats } = require("./csvStats");
+
 const VIDEO_EXTENSIONS = [
   ".mp4",
   ".mov",
@@ -297,10 +299,21 @@ function createRoutes({
       }
 
       if (job.status === "done") {
-        return res.json({
+        const answer = {
           status: "done",
           result: job.result,
-        });
+        };
+
+        // Add how often the color was found, read from the job's CSV
+        const csvPath = path.join(resultsDir, `${jobId}.csv`);
+        const stats = await readDetectionStats(csvPath, job.interval || 1);
+
+        // If the CSV is missing, the answer is sent without stats
+        if (stats) {
+          answer.stats = stats;
+        }
+
+        return res.json(answer);
       }
 
 

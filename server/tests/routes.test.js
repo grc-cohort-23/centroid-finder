@@ -369,6 +369,33 @@ describe("GET /process/:jobId/status", () => {
     return res.body.jobId;
   }
 
+    test("adds detection stats when the CSV exists", async () => {
+    const app = buildApp();
+    const jobId = await startJob(app);
+
+    // Pretend the JAR wrote a CSV: 3 of 4 sampled frames found the color
+    fs.writeFileSync(
+      path.join(resultsDir, `${jobId}.csv`),
+      "0.000,10,20\n1.000,11,21\n2.000,-1,-1\n3.000,12,22\n"
+    );
+    processorCalls[0].onFinish(null);
+    await waitForSave();
+
+    const res = await request(app).get(`/process/${jobId}/status`);
+
+    expect(res.body).toEqual({
+      status: "done",
+      result: `/results/${jobId}.csv`,
+      stats: {
+        totalFrames: 4,
+        detectedFrames: 3,
+        secondsBetweenFrames: 1,
+        secondsDetected: 3,
+        percentDetected: 75,
+      },
+    });
+  });
+
   test("says processing while the JAR is still running", async () => {
     const app = buildApp();
     const jobId = await startJob(app);
