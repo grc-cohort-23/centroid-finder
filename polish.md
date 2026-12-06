@@ -12,7 +12,7 @@
 
 Fetching a centroid requires two parameters in our application, your objects pigmentation, how strict you want it to search for this color, and the rest is returned to you by the website
 
-> Note: Internally, your object is scanned for based on its color, if the color isn't present on your object, it will dissapear from detection.
+> Internally, your object is scanned for based on its color, if the color isn't present on your object, it will dissapear from detection.
 
 #### `> Is my data stored permanently?`
 
@@ -20,21 +20,21 @@ As an independent project, all files are stored locally in the runtime, any tele
 
 #### `> Where can I find a demo?`
 
+[Click here to jump to Setup](#website-deployment)
 
 ---
 
 ![Processing Preview](polishGif.gif)
-> `A gif demonstrating the frontend returning real time deliverables`
+> `A gif demonstrating the frontend returning isolated objects from an image`
 
 ___
 
-#### Guide on Deploying the D.O.T website
+## Website deployment
 
+#### Guide on Deploying the D.O.T website
 To Do: Will need to be revised anyways based on the website's future state
 
 1. Open a terminal in Centroid-Finder after copying the repository from main.
 2. Navigate to the server folder by using this command in the terminal `cd frontend\centroidWeb`.
 3. Execute `npm i`, this will install all the necessary dependencies.
 4. Execute `npm run dev`, then look in the console for a `localhost` url, press ctrl and left click it to open the website, it should automatically connect to our service for demonstration purposes.
-
-___
