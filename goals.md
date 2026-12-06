@@ -69,6 +69,12 @@ Due Dec 6.
 - Frontend shows speed next to the video, each object's path in its own color, and later predicted paths with red warnings
 - Test with hand-written sample CSVs until the JAR changes are ready
 
+**Update Dec 5: new split for the main goal (two-color backup plan)**, agreed by Paris and Nadia on a call. Steps are from the how-to.
+- Nadia: Steps 1–2, the Java merger (`MultiObjectCsvMerger`) and `MultiObjectApp`, with tests
+- Paris: Step 3, the server runs a two-color job; Step 4, the frontend draws each object's path in its own color
+- Jessica: final check (run `balls.mp4` through the whole app with the how-to's done checklist) and polish (README, "who did what", demo GIF)
+- Test video: `balls.mp4` (not committed), green `0f4f31` and orange `651903`, threshold 30
+
 **Checkpoints**
 - Dec 3: Easy goal working end to end (done Dec 4)
 - Dec 5: Main goal working end to end (two-color backup plan)

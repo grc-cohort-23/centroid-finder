@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeJobStore } from "./fakeJobStore.js";
-import { finishJob, startJob } from "./startJob.js";
+import { finishJob, startJob, startTwoColorJob } from "./startJob.js";
 
 
 describe("finishJob", () => {
@@ -243,5 +243,146 @@ describe("startJob", () => {
 
         // Assert
         expect(firstJobId).not.toBe(secondJobId);
+    });
+});
+
+describe("startTwoColorJob", () => {
+    // the folders and JAR path the real server would get from .env
+    const settings = {
+        jarPath: "/jars/videoprocessor.jar",
+        videosDir: "/videos",
+        resultsDir: "/results-folder",
+    };
+
+    it("saves the job with the first color and starts the JAR for the first color only", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+
+        // Act
+        const jobId = await startTwoColorJob(store, settings, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+
+        // Assert: the job is processing, with the first color saved
+        const job = await store.findJob(jobId);
+        expect(job?.status).toBe("processing");
+        expect(job?.targetColor).toBe("0f4f31");
+
+        // Assert: only step 1 started (the others wait for it)
+        expect(fake.calls.length).toBe(1);
+        expect(fake.call(0).args).toEqual([
+            "-jar", "/jars/videoprocessor.jar",
+            "/videos/balls.mp4",
+            `/results-folder/${jobId}-1.csv`,
+            "0f4f31", "30",
+        ]);
+    });
+
+    it("runs both colors, then the merge, then marks the job done", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+        const jobId = await startTwoColorJob(store, settings, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+
+        // Act: all three steps work
+        fake.call(0).onExit(0);
+        fake.call(1).onExit(0);
+        fake.call(2).onExit(0);
+        await waitForSave();
+
+        // Assert: step 2 looked for the second color
+        expect(fake.call(1).args).toEqual([
+            "-jar", "/jars/videoprocessor.jar",
+            "/videos/balls.mp4",
+            `/results-folder/${jobId}-2.csv`,
+            "651903", "30",
+        ]);
+        // Assert: step 3 merged the two CSVs into the final CSV
+        expect(fake.call(2).args).toEqual([
+            "-cp", "/jars/videoprocessor.jar",
+            "io.github.nadia5129.centroidfinder.MultiObjectApp",
+            `/results-folder/${jobId}.csv`,
+            `/results-folder/${jobId}-1.csv`,
+            `/results-folder/${jobId}-2.csv`,
+        ]);
+        // Assert: the job is done, with the final CSV's URL
+        const job = await store.findJob(jobId);
+        expect(job?.status).toBe("done");
+        expect(job?.result).toBe(`/results/${jobId}.csv`);
+    });
+
+    it("skips the other steps when the first color fails", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+        const jobId = await startTwoColorJob(store, settings, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+
+        // Act: step 1 exits with 1
+        fake.call(0).onExit(1);
+        await waitForSave();
+
+        // Assert
+        expect(fake.calls.length).toBe(1);
+        const job = await store.findJob(jobId);
+        expect(job?.status).toBe("error");
+        expect(job?.error).toBe("Error finding the first color: the JAR exited with code 1");
+    });
+
+    it("skips the merge when the second color fails", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+        const jobId = await startTwoColorJob(store, settings, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+
+        // Act: step 1 works, step 2 exits with 1
+        fake.call(0).onExit(0);
+        fake.call(1).onExit(1);
+        await waitForSave();
+
+        // Assert
+        expect(fake.calls.length).toBe(2);
+        const job = await store.findJob(jobId);
+        expect(job?.status).toBe("error");
+        expect(job?.error).toBe("Error finding the second color: the JAR exited with code 1");
+    });
+
+    it("marks the job as an error that names the merge when the merge fails", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+        const jobId = await startTwoColorJob(store, settings, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+
+        // Act: both colors work, the merge exits with 1
+        fake.call(0).onExit(0);
+        fake.call(1).onExit(0);
+        fake.call(2).onExit(1);
+        await waitForSave();
+
+        // Assert
+        const job = await store.findJob(jobId);
+        expect(job?.status).toBe("error");
+        expect(job?.error).toBe("Error merging the two colors: the JAR exited with code 1");
+    });
+
+    it("deletes the two middle CSVs after the merge succeeds", async () => {
+        // Arrange: a real temporary results folder with the two middle CSVs in it
+        const resultsDir = await mkdtemp(path.join(tmpdir(), "results-"));
+        const store = new FakeJobStore();
+        const fake = makeFakeRun();
+        const jobId = await startTwoColorJob(store, { ...settings, resultsDir }, "balls.mp4", "0f4f31", "651903", 30, fake.run);
+        const firstCsv = path.join(resultsDir, `${jobId}-1.csv`);
+        const secondCsv = path.join(resultsDir, `${jobId}-2.csv`);
+        await writeFile(firstCsv, "0.000,1,1\n");
+        await writeFile(secondCsv, "0.000,2,2\n");
+
+        // Act: all three steps work
+        fake.call(0).onExit(0);
+        fake.call(1).onExit(0);
+        fake.call(2).onExit(0);
+        await waitUntilDeleted(firstCsv);
+        await waitUntilDeleted(secondCsv);
+
+        // Assert
+        expect(existsSync(firstCsv)).toBe(false);
+        expect(existsSync(secondCsv)).toBe(false);
     });
 });

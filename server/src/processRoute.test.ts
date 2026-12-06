@@ -251,4 +251,46 @@ describe("POST /process/:filename", () => {
         expect(response.body.error).toMatch(/video/);
         expect(store.jobs.size).toBe(0);
     });
+
+    it("sends 400 when secondColor isn't hex", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const app = createApp(makeConfig(store));
+
+        // Act
+        const response = await request(app).post("/process/intro.mp4?targetColor=ff0000&secondColor=zzzzzz&threshold=120");
+
+        // Assert
+        expect(response.status).toBe(400);
+        expect(response.body.error).toMatch(/secondColor/);
+        expect(store.jobs.size).toBe(0);
+    });
+
+    it("starts a two-color job when secondColor is given", async () => {
+        // Arrange: a runner that remembers the arguments of each program it was asked to start
+        const store = new FakeJobStore();
+        const startedArgs: string[][] = [];
+        const app = createApp({ ...makeConfig(store), run: (_command, args) => { startedArgs.push(args); } });
+
+        // Act
+        const response = await request(app).post("/process/intro.mp4?targetColor=ff0000&secondColor=0000ff&threshold=120");
+
+        // Assert: the first step writes <jobId>-1.csv, which only the two-color job does
+        expect(response.status).toBe(202);
+        expect(startedArgs[0]).toContain(`/results-folder/${response.body.jobId}-1.csv`);
+    });
+
+    it("starts the normal one-color job when secondColor is left out", async () => {
+        // Arrange
+        const store = new FakeJobStore();
+        const startedArgs: string[][] = [];
+        const app = createApp({ ...makeConfig(store), run: (_command, args) => { startedArgs.push(args); } });
+
+        // Act
+        const response = await request(app).post("/process/intro.mp4?targetColor=ff0000&threshold=120");
+
+        // Assert: the first step writes <jobId>-raw.csv, like before
+        expect(response.status).toBe(202);
+        expect(startedArgs[0]).toContain(`/results-folder/${response.body.jobId}-raw.csv`);
+    });
 });

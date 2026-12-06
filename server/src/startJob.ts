@@ -2,7 +2,7 @@ import path from "node:path";
 import { unlink } from "node:fs/promises";
 import { v4 as uuidv4 } from "uuid";
 import type { JobStore } from "./jobStore.js";
-import { buildJarArgs, buildSpeedArgs, runInBackground, statusFromExitCode } from "./jarRunner.js";
+import { buildJarArgs, buildMergeArgs, buildSpeedArgs, runInBackground, statusFromExitCode } from "./jarRunner.js";
 
 // Runs when the last step exits: saves the job as done (with the CSV's URL) or as an error.
 // step says which step it was, so the error message tells us where it went wrong.
@@ -82,6 +82,62 @@ export async function startJob(
             if (statusFromExitCode(speedCode) === "done") {
                 deleteQuietly(rawCsv);
             }
+        });
+    });
+
+    return jobId;
+}
+
+// Starts a two-color job: each color is one object (the backup plan in goals.md).
+// Like startJob, it gives back the jobId right away and runs three steps in the background:
+//   1. the JAR finds the firstColor object and writes <jobId>-1.csv (seconds,x,y)
+//   2. the JAR finds the secondColor object and writes <jobId>-2.csv (seconds,x,y)
+//   3. MultiObjectApp (also in the JAR) merges them into <jobId>.csv (seconds,id,x,y)
+// If a step fails, the job is saved as an error and the steps after it are skipped.
+// Only firstColor is saved in the database (the jobs table has one color column).
+export async function startTwoColorJob(
+    store: JobStore,
+    settings: JobSettings,
+    filename: string,
+    firstColor: string,
+    secondColor: string,
+    threshold: number,
+    run: typeof runInBackground = runInBackground
+): Promise<string> {
+    const jobId = uuidv4();
+    await store.createJob(jobId, filename, firstColor, threshold);
+
+    const videoPath = path.join(settings.videosDir, filename);
+    const firstCsv = path.join(settings.resultsDir, `${jobId}-1.csv`);
+    const secondCsv = path.join(settings.resultsDir, `${jobId}-2.csv`);
+    const finalCsv = path.join(settings.resultsDir, `${jobId}.csv`);
+
+    // if saving the result fails (like Neon is down), log it instead of crashing the server
+    const saveResult = (code: number | null, step: string) => {
+        finishJob(store, jobId, code, step).catch((error) => console.error("Could not save the job's result:", error));
+    };
+
+    // step 1: find the first object
+    run("java", buildJarArgs(settings.jarPath, videoPath, firstCsv, firstColor, String(threshold)), (firstCode) => {
+        if (statusFromExitCode(firstCode) !== "done") {
+            saveResult(firstCode, "finding the first color");
+            return;
+        }
+        // step 2: find the second object
+        run("java", buildJarArgs(settings.jarPath, videoPath, secondCsv, secondColor, String(threshold)), (secondCode) => {
+            if (statusFromExitCode(secondCode) !== "done") {
+                saveResult(secondCode, "finding the second color");
+                return;
+            }
+            // step 3: merge the two CSVs, then save the job as done (or as an error)
+            run("java", buildMergeArgs(settings.jarPath, finalCsv, [firstCsv, secondCsv]), (mergeCode) => {
+                saveResult(mergeCode, "merging the two colors");
+                // the two CSVs were only middle steps, so delete them once the final CSV is made
+                if (statusFromExitCode(mergeCode) === "done") {
+                    deleteQuietly(firstCsv);
+                    deleteQuietly(secondCsv);
+                }
+            });
         });
     });
 

@@ -24,6 +24,15 @@ export function buildSpeedArgs(jarPath: string, inputCsv: string, outputCsv: str
     return ["-cp", jarPath, SPEED_APP_CLASS, inputCsv, outputCsv];
 }
 
+// The Java class (inside the JAR) that merges one seconds,x,y CSV per color into one seconds,id,x,y CSV
+export const MERGE_APP_CLASS = "io.github.nadia5129.centroidfinder.MultiObjectApp";
+
+// Builds the arguments for: java -cp <jarPath> <MERGE_APP_CLASS> <outputCsv> <inputCsv1> <inputCsv2> ...
+// The first input becomes object 1, the second becomes object 2, and so on.
+export function buildMergeArgs(jarPath: string, outputCsv: string, inputCsvs: string[]): string[] {
+    return ["-cp", jarPath, MERGE_APP_CLASS, outputCsv, ...inputCsvs];
+}
+
 // Starts a program in the background, so the server doesn't wait for it to finish.
 // When the program is done, onExit gets its exit code (0 = success, anything else = failed).
 // If the program can't start at all (like java isn't installed), onExit gets null.

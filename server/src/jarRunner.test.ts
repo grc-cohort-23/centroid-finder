@@ -1,5 +1,5 @@
 import {describe, it, expect} from "vitest";
-import { buildJarArgs, buildSpeedArgs, runInBackground, SPEED_APP_CLASS, statusFromExitCode } from "./jarRunner.js";
+import { buildJarArgs, buildMergeArgs, buildSpeedArgs, runInBackground, SPEED_APP_CLASS, statusFromExitCode } from "./jarRunner.js";
 
 describe("buildJarArgs", () => {
     it("puts the arguments in the order the JAR expects", () => {
@@ -11,6 +11,23 @@ describe("buildJarArgs", () => {
 
         // Assert
         expect(args).toEqual(["-jar", jarPath, "/videos/intro.mp4", "/results/abc.csv", "ff0000", "120"]);
+    });
+});
+
+describe("buildMergeArgs", () => {
+    it("runs MultiObjectApp from the JAR with the output CSV first, then one input per object", () => {
+        // Arrange
+        const jarPath = "/jars/videoprocessor.jar";
+
+        // Act
+        const args = buildMergeArgs(jarPath, "/results/abc.csv", ["/results/abc-1.csv", "/results/abc-2.csv"]);
+
+        // Assert
+        expect(args).toEqual([
+            "-cp", jarPath,
+            "io.github.nadia5129.centroidfinder.MultiObjectApp",
+            "/results/abc.csv", "/results/abc-1.csv", "/results/abc-2.csv",
+        ]);
     });
 });
 

@@ -2,7 +2,7 @@ import path from "node:path";
 import { stat } from "node:fs/promises";
 import { Router } from "express";
 import type { AppConfig } from "./app.js";
-import { startJob } from "./startJob.js";
+import { startJob, startTwoColorJob } from "./startJob.js";
 import { isVideoFile } from "./videoInfo.js";
 
 // The same rules as ArgumentParser in the JAR, so bad input is caught here instead of failing later
@@ -24,6 +24,7 @@ async function isRealFile(filePath: string): Promise<boolean> {
 }
 
 // POST /process/:filename?targetColor=...&threshold=...
+// (optional) &secondColor=... tracks a second object of another color
 // Starts a job in the background and sends back its jobId right away.
 export function processRoute(config: AppConfig): Router {
     const router = Router();
@@ -33,6 +34,8 @@ export function processRoute(config: AppConfig): Router {
         const filename = path.basename(req.params.filename);
         const targetColor = req.query.targetColor;
         const threshold = req.query.threshold;
+        // optional: only there for two-color jobs
+        const secondColor = req.query.secondColor;
 
         // both query parameters are required (400 = the client's fault)
         if (typeof targetColor !== "string" || typeof threshold !== "string") {
@@ -42,6 +45,12 @@ export function processRoute(config: AppConfig): Router {
 
         if (!HEX_COLOR.test(targetColor)) {
             res.status(400).json({ error: "targetColor must be 6 hex digits in RRGGBB format (example: ff0000)." });
+            return;
+        }
+
+        // secondColor can be left out, but if it's there it follows the same rule as targetColor
+        if (secondColor !== undefined && (typeof secondColor !== "string" || !HEX_COLOR.test(secondColor))) {
+            res.status(400).json({ error: "secondColor must be 6 hex digits in RRGGBB format (example: 0000ff)." });
             return;
         }
 
@@ -70,7 +79,10 @@ export function processRoute(config: AppConfig): Router {
 
         try {
             const settings = { jarPath: config.jarPath, videosDir: config.videoDir, resultsDir: config.resultsDir };
-            const jobId = await startJob(config.store, settings, filename, targetColor, thresholdValue, config.run);
+            // with a secondColor, track two objects; without one, the normal one-object job
+            const jobId = secondColor === undefined
+                ? await startJob(config.store, settings, filename, targetColor, thresholdValue, config.run)
+                : await startTwoColorJob(config.store, settings, filename, targetColor, secondColor, thresholdValue, config.run);
 
             // 202 = "got it, working on it" (the JAR keeps running in the background)
             res.status(202).json({ jobId });
