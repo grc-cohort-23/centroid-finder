@@ -1,4 +1,4 @@
-######  The Data-Oriented Tracking Service is a multi-person project, spanning a semester, any similarities to existing software, claims on original patents or demonstrations are from our own independent application without intent to profit or otherwise infringe on copywrite law
+######  This service is an independent project, spanning a semester, any similarities to existing software or patents are coincidental, this software is made with no intent to make profit or to otherwise infringe on existing copywright law.
 
 
 # Data-Oriented Tracking
@@ -32,9 +32,17 @@ ___
 ## Website deployment
 
 #### Guide on Deploying the D.O.T website
-To Do: Will need to be revised anyways based on the website's future state
 
 1. Open a terminal in Centroid-Finder after copying the repository from main.
-2. Navigate to the server folder by using this command in the terminal `cd frontend\centroidWeb`.
+2. Navigate to the centroidWeb folder by using this command in the terminal `cd frontend\centroidWeb`.
 3. Execute `npm i`, this will install all the necessary dependencies.
 4. Execute `npm run dev`, then look in the console for a `localhost` url, press ctrl and left click it to open the website, it should automatically connect to our service for demonstration purposes.
+
+> The website requires the web server to be running on the backend as a dependency, if facing difficulties contact us for assistance
+
+#### Guide on Deploying the website backend
+
+1. Open a terminal in Centroid-Finder
+2. Navigate to the server folder by using this command in the terminal `cd server`.
+3. Execute `npm i`
+4. Execute `npm run api`, after deploying the website frontend will be accessible for demo
