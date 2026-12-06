@@ -8,21 +8,24 @@ import { access } from 'fs/promises';
  * When `mode` is omitted the original VideoSummaryApp is called with four
  * positional arguments (backward-compatible). When `mode` is provided, the new
  * TrackingApp is called with named flags and writes both a tracks CSV and a
- * summary JSON; the job result becomes `{ tracks, summary }` instead of a plain
- * CSV path.
+ * summary JSON; the job result becomes `{ tracks, summary, annotated }` instead
+ * of a plain CSV path. `annotated` is the served path of the annotated MP4, or
+ * null when the processor did not write one (it writes every sampled frame, with
+ * or without detections, so it only skips the file when no frame was sampled).
  *
  * @param {object}   opts
- * @param {string}   opts.jobId       - UUID for the job
- * @param {string}   opts.jarPath     - absolute path to videoprocessor.jar
- * @param {string}   opts.videoPath   - absolute path to the input video file
- * @param {string}   opts.outputPath  - absolute path where the JAR writes the CSV
- * @param {string}   [opts.summaryPath] - absolute path for the summary JSON (mode only)
- * @param {string}   [opts.targetColor] - 6-char hex color (RRGGBB), color mode
- * @param {string}   [opts.threshold]   - integer threshold as string, color mode
- * @param {string}   [opts.mode]        - TrackingApp mode id; omit to use VideoSummaryApp
- * @param {string}   [opts.box]         - "x,y,w,h" bounding box string, click mode
- * @param {Function} [opts.spawnFn]   - injectable spawn function; defaults to child_process.spawn
- * @param {Function}  opts.updateJob   - `store.updateJob` from the injected job store
+ * @param {string}   opts.jobId          - UUID for the job
+ * @param {string}   opts.jarPath        - absolute path to videoprocessor.jar
+ * @param {string}   opts.videoPath      - absolute path to the input video file
+ * @param {string}   opts.outputPath     - absolute path where the JAR writes the CSV
+ * @param {string}   [opts.summaryPath]  - absolute path for the summary JSON (mode only)
+ * @param {string}   [opts.annotatedPath] - absolute path for the annotated MP4 (mode only)
+ * @param {string}   [opts.targetColor]  - 6-char hex color (RRGGBB), color mode
+ * @param {string}   [opts.threshold]    - integer threshold as string, color mode
+ * @param {string}   [opts.mode]         - TrackingApp mode id; omit to use VideoSummaryApp
+ * @param {string}   [opts.box]          - "x,y,w,h" bounding box string, click mode
+ * @param {Function} [opts.spawnFn]      - injectable spawn function; defaults to child_process.spawn
+ * @param {Function}  opts.updateJob     - `store.updateJob` from the injected job store
  */
 export function runJob({
   jobId,
@@ -30,6 +33,7 @@ export function runJob({
   videoPath,
   outputPath,
   summaryPath,
+  annotatedPath,
   targetColor,
   threshold,
   mode,
@@ -51,6 +55,9 @@ export function runJob({
       args.push('--color', targetColor, '--threshold', threshold);
     } else if (mode === 'click') {
       args.push('--box', box);
+    }
+    if (annotatedPath) {
+      args.push('--annotated', annotatedPath);
     }
   } else {
     // VideoSummaryApp: positional args (backward compat)
@@ -78,9 +85,17 @@ export function runJob({
       await access(outputPath).catch(() => { outputExists = false; });
 
       if (code === 0 && outputExists) {
-        const result = mode
-          ? { tracks: `/results/${jobId}.tracks.csv`, summary: `/results/${jobId}.summary.json` }
-          : `/results/${jobId}.csv`;
+        let result;
+        if (mode) {
+          let annotated = null;
+          if (annotatedPath) {
+            const annotatedExists = await access(annotatedPath).then(() => true).catch(() => false);
+            if (annotatedExists) annotated = `/results/${jobId}.annotated.mp4`;
+          }
+          result = { tracks: `/results/${jobId}.tracks.csv`, summary: `/results/${jobId}.summary.json`, annotated };
+        } else {
+          result = `/results/${jobId}.csv`;
+        }
         await updateJob(jobId, { status: 'done', result });
       } else {
         if (stderrOutput.trim()) {

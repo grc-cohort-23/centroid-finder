@@ -257,7 +257,7 @@ test('with mode=click spawns TrackingApp with --box and no --color or --threshol
   assert.equal(args.includes('--threshold'), false);
 });
 
-test('with mode, exit 0 and CSV present, result is {tracks, summary} not a plain string', async () => {
+test('with mode, exit 0 and CSV present, result is {tracks, summary, annotated: null} when no annotated path given', async () => {
   const jobId = 'aaaaaaaa-0000-4000-8000-000000000012';
   const outputPath = join(outputDir, `${jobId}.tracks.csv`);
   const summaryPath = join(outputDir, `${jobId}.summary.json`);
@@ -277,7 +277,6 @@ test('with mode, exit 0 and CSV present, result is {tracks, summary} not a plain
     updateJob: store.updateJob,
   });
 
-  const { writeFile } = await import('fs/promises');
   await writeFile(outputPath, 'timestamp,frame,track_id,label,confidence,x,y,box_x,box_y,box_w,box_h\n');
   child.emitExit(0);
   await settle();
@@ -287,5 +286,98 @@ test('with mode, exit 0 and CSV present, result is {tracks, summary} not a plain
   assert.deepEqual(job.result, {
     tracks: `/results/${jobId}.tracks.csv`,
     summary: `/results/${jobId}.summary.json`,
+    annotated: null,
   });
+});
+
+test('with mode and annotatedPath, --annotated flag is passed to TrackingApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000013';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  const annotatedPath = join(outputDir, `${jobId}.annotated.mp4`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    annotatedPath,
+    mode: 'color',
+    targetColor: 'ff0000',
+    threshold: '50',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.ok(args.includes('--annotated'));
+  assert.equal(args[args.indexOf('--annotated') + 1], annotatedPath);
+});
+
+test('with mode and annotatedPath, result includes annotated path when file exists', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000014';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  const annotatedPath = join(outputDir, `${jobId}.annotated.mp4`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    annotatedPath,
+    mode: 'color',
+    targetColor: 'ff0000',
+    threshold: '50',
+    spawnFn: () => child,
+    updateJob: store.updateJob,
+  });
+
+  await writeFile(outputPath, 'timestamp,frame,track_id,label,confidence,x,y,box_x,box_y,box_w,box_h\n');
+  await writeFile(annotatedPath, ''); // processor wrote the annotated video
+  child.emitExit(0);
+  await settle(); await settle(); // extra access call needs more time on slow FS
+
+  const job = await getJob(jobId);
+  assert.equal(job.status, 'done');
+  assert.equal(job.result.annotated, `/results/${jobId}.annotated.mp4`);
+});
+
+test('with mode and annotatedPath, result has annotated: null when processor did not write the file', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000015';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  const annotatedPath = join(outputDir, `${jobId}.annotated.mp4`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    annotatedPath,
+    mode: 'color',
+    targetColor: 'ff0000',
+    threshold: '50',
+    spawnFn: () => child,
+    updateJob: store.updateJob,
+  });
+
+  await writeFile(outputPath, 'timestamp,frame,track_id,label,confidence,x,y,box_x,box_y,box_w,box_h\n');
+  // annotatedPath is NOT written — simulates no detections
+  child.emitExit(0);
+  await settle(); await settle();
+
+  const job = await getJob(jobId);
+  assert.equal(job.status, 'done');
+  assert.equal(job.result.annotated, null);
 });

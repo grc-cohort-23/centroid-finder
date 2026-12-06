@@ -120,6 +120,9 @@ export function createProcessRouter(store, {
       const summaryPath = mode
         ? path.join(config.resultsDir, `${jobId}.summary.json`)
         : undefined;
+      const annotatedPath = mode
+        ? path.join(config.resultsDir, `${jobId}.annotated.mp4`)
+        : undefined;
 
       await store.saveJob({
         jobId,
@@ -146,6 +149,7 @@ export function createProcessRouter(store, {
         videoPath,
         outputPath,
         summaryPath,
+        annotatedPath,
         targetColor,
         threshold,
         mode,
