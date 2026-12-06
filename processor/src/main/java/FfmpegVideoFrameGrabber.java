@@ -15,6 +15,9 @@ import java.util.NoSuchElementException;
  * BufferedImage using a Java2DFrameConverter. Each frame's timestamp (reported by FFmpeg in
  * microseconds) is converted to seconds since the start of the video.
  *
+ * Frames come out the way a player would show them: if the file carries a display rotation
+ * (phone clips recorded in portrait do), each frame is turned upright, see {@link FrameRotation}.
+ *
  * One frame is read ahead of time so that hasNext() can report whether a frame is available
  * without consuming it.
  *
@@ -29,6 +32,8 @@ public class FfmpegVideoFrameGrabber implements VideoFrameGrabber, AutoCloseable
     private final FFmpegFrameGrabber grabber;
     private final Java2DFrameConverter converter;
     private Frame lookaheadFrame;
+    // Counter-clockwise quarter turns that show this video upright (0 for most videos); see FrameRotation.
+    private final int quarterTurns;
 
     /**
      * Constructs a FfmpegVideoFrameGrabber that reads frames from the video at the given path.
@@ -40,8 +45,11 @@ public class FfmpegVideoFrameGrabber implements VideoFrameGrabber, AutoCloseable
     public FfmpegVideoFrameGrabber(String videoPath) throws IOException {
         this.grabber = new FFmpegFrameGrabber(videoPath);
         this.converter = new Java2DFrameConverter();
+        int turns;
         try {
             this.grabber.start();
+            // Phone clips are stored sideways with a rotation flag that JavaCV reports but does not apply.
+            turns = FrameRotation.quarterTurns(grabber.getDisplayRotation());
             this.lookaheadFrame = grabber.grabImage();
         } catch (FrameGrabber.Exception e) {
             // The constructor failed, so the caller never gets an object to close().
@@ -53,6 +61,7 @@ public class FfmpegVideoFrameGrabber implements VideoFrameGrabber, AutoCloseable
             }
             throw new IOException("Failed to open video: " + videoPath, e);
         }
+        this.quarterTurns = turns;
     }
 
     /**
@@ -79,7 +88,7 @@ public class FfmpegVideoFrameGrabber implements VideoFrameGrabber, AutoCloseable
             throw new NoSuchElementException("No more frames in video");
         }
 
-        BufferedImage image = converter.convert(lookaheadFrame);
+        BufferedImage image = FrameRotation.rotate(converter.convert(lookaheadFrame), quarterTurns);
         // FFmpeg reports timestamps in microseconds, so convert to seconds.
         double timestamp = lookaheadFrame.timestamp / 1_000_000.0;
 
