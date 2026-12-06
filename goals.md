@@ -27,6 +27,8 @@ Track up to 3 objects of the same color in one video, and keep the same ID for e
 - The frontend draws each object's path in its own color
 
 **Status: switched to the backup plan (Dec 4).** ID matching wasn't started by the Dec 4 cutoff, so we track two objects of different colors instead. The JAR runs once per color, and a new Java merger combines the two results into `seconds,id,x,y`. A step-by-step how-to was shared in the group chat.
+- Known limit of the backup plan: each color must appear only once in the video. The tracker follows the biggest group of pixels near the color, so if a second object of the same color shows up, the path jumps to it.
+- Known limit: when another object passes in front, only part of the tracked object is visible, so its center seems to move even if it doesn't. When it's fully hidden, that frame is "not found" (`-1,-1`). We saw both in the balloon sample video; the results page marks these moments as suspect jumps.
 
 ## Stretch: Predict paths and warn about collisions
 Use each object's speed and direction to guess where it will be in the next few seconds, and warn when two objects are going to get too close.
