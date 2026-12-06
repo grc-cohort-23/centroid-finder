@@ -11,7 +11,10 @@ import java.util.function.Function;
  * Usage:
  *   java -cp videoprocessor.jar TrackingApp --input in.mp4 --output out.tracks.csv
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
- *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing)
+ *       [--annotated out.annotated.mp4]
+ *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing;
+ *   --annotated also writes a video of the sampled frames with a box and id on every track, see
+ *   {@link AnnotatedVideoWriter}, and names it in the summary)
  *
  * It sits next to {@link VideoSummaryApp}, which keeps its four positional arguments and its
  * {@code timestamp,x,y} CSV because the server and the tests depend on them. Both apps run the
@@ -114,9 +117,19 @@ public class TrackingApp {
             return VideoSummaryApp.EXIT_VIDEO_OPEN_FAILED;
         }
 
+        // The annotated video is written while the frames are processed, so it is closed with the grabber.
+        // A null resource is skipped by try-with-resources, so no flag means no writer and no file.
+        AnnotatedVideoWriter annotated = arguments.annotatedVideoPath() == null
+                ? null
+                : new AnnotatedVideoWriter(arguments.annotatedVideoPath(), arguments.fps());
         TrackingResult result;
-        try (grabber) {
-            result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames();
+        try (grabber; annotated) {
+            result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames(annotated);
+        } catch (OutputWriteException e) {
+            closeDetector(detector);
+            System.err.println("Error writing output: " + e.getMessage()
+                    + (e.getCause() != null ? " (" + e.getCause().getMessage() + ")" : ""));
+            return VideoSummaryApp.EXIT_CSV_WRITE_FAILED;
         } catch (ModelLoadException e) {
             closeDetector(detector);
             System.err.println("Error loading model: " + e.getMessage());
@@ -138,7 +151,8 @@ public class TrackingApp {
         closeDetector(detector);
         try {
             new TracksCsvWriter(arguments.tracksCsvPath()).write(result);
-            new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result);
+            String annotatedName = annotated != null && annotated.hasOutput() ? annotated.fileName() : null;
+            new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result, annotatedName);
         } catch (FileNotFoundException e) {
             System.err.println("Error writing output: " + e.getMessage());
             return VideoSummaryApp.EXIT_CSV_WRITE_FAILED;

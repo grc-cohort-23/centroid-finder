@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- `TrackingApp --annotated <video.mp4>` (M2-B5): also writes a video of the sampled frames with a box and a `label #id` on every track, as H.264 MP4 that plays in a browser, and names it in the summary's `annotated_video` field (still `null` without the flag, so the summary format is unchanged). New `AnnotatedVideoWriter` (draws and encodes), `FrameListener` (the sampling loop hands each sampled frame to it via `SamplingVideoGroupFinder.trackFrames(listener)`) and `OutputWriteException` (a write failure exits with code 6). The video has one frame per sampled frame, played at the sampling rate, so at the default 10 fps it lasts as long as the original but is a preview, not a copy.
+
 ### Fixed
 - `GET /videos/:filename` now returns a `404 { error }` JSON response for a file that does not exist, instead of falling through to the SPA fallback and returning the app's HTML page. This was causing `<video>` elements and `fetch()` callers to receive HTML silently.
 

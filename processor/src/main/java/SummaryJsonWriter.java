@@ -38,8 +38,23 @@ public class SummaryJsonWriter {
      * @throws FileNotFoundException if the output path cannot be opened for writing
      */
     public void write(String mode, String paramsJson, double fps, TrackingResult result) throws FileNotFoundException {
+        write(mode, paramsJson, fps, result, null);
+    }
+
+    /**
+     * Writes the summary to the output file, naming the annotated video that was written next to it.
+     *
+     * @param mode the tracking mode id
+     * @param paramsJson the mode's parameters as the text of a JSON object, for example {"threshold":100}
+     * @param fps the sampling rate the run used
+     * @param result what the tracking run found
+     * @param annotatedVideo the file name of the annotated video, or null when none was written
+     * @throws FileNotFoundException if the output path cannot be opened for writing
+     */
+    public void write(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo)
+            throws FileNotFoundException {
         try (PrintWriter writer = new PrintWriter(outputPath)) {
-            writer.print(toJson(mode, paramsJson, fps, result));
+            writer.print(toJson(mode, paramsJson, fps, result, annotatedVideo));
         }
     }
 
@@ -70,6 +85,20 @@ public class SummaryJsonWriter {
      * @return the JSON document, ending with a newline
      */
     static String toJson(String mode, String paramsJson, double fps, TrackingResult result) {
+        return toJson(mode, paramsJson, fps, result, null);
+    }
+
+    /**
+     * Builds the summary JSON text, naming the annotated video if one was written.
+     *
+     * @param mode the tracking mode id
+     * @param paramsJson the mode's parameters as the text of a JSON object
+     * @param fps the sampling rate the run used
+     * @param result what the tracking run found
+     * @param annotatedVideo the file name of the annotated video, or null when none was written
+     * @return the JSON document, ending with a newline
+     */
+    static String toJson(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo) {
         Map<Integer, TrackStats> tracks = new TreeMap<>();
         for (FrameTracks frame : result.frames()) {
             for (Track track : frame.tracks()) {
@@ -119,7 +148,7 @@ public class SummaryJsonWriter {
         json.append(orderedCounts.isEmpty() ? "},\n" : " },\n");
 
         json.append("  \"backend\": \"cpu\",\n");
-        json.append("  \"annotated_video\": null\n");
+        json.append("  \"annotated_video\": ").append(annotatedVideo == null ? "null" : quote(annotatedVideo)).append("\n");
         json.append("}\n");
         return json.toString();
     }

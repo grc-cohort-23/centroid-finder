@@ -74,15 +74,25 @@ public final class ArgumentParser {
      * @param threshold the color mode's threshold (0 when the mode has none)
      * @param fps how many frames per second to sample
      * @param box the click mode's initial bounding box (null when the mode has none)
+     * @param annotatedVideoPath where to write the annotated video (boxes and ids drawn on the
+     *        sampled frames), or null when --annotated was not given
      */
     public record TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
-            String summaryJsonPath, int targetColor, int threshold, double fps, Box box) {}
+            String summaryJsonPath, int targetColor, int threshold, double fps, Box box,
+            String annotatedVideoPath) {
+
+        /** The arguments of a run that does not write an annotated video. */
+        public TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
+                String summaryJsonPath, int targetColor, int threshold, double fps, Box box) {
+            this(mode, inputVideoPath, tracksCsvPath, summaryJsonPath, targetColor, threshold, fps, box, null);
+        }
+    }
 
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
             + "--summary <summary.json> [--mode color|click|motion|faces] "
-            + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N]";
+            + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N] [--annotated <video.mp4>]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
     static final double DEFAULT_FPS = 10.0;
@@ -164,7 +174,7 @@ public final class ArgumentParser {
         java.util.Map<String, String> flags = new java.util.HashMap<>();
         for (int i = 0; i < args.length; i += 2) {
             String flag = args[i];
-            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box").contains(flag)) {
+            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box", "--annotated").contains(flag)) {
                 throw new ArgumentException(Problem.BAD_USAGE, "Unknown argument: " + flag + "\n" + TRACKING_USAGE);
             }
             if (i + 1 >= args.length) {
@@ -206,7 +216,7 @@ public final class ArgumentParser {
                 }
             }
             return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
-                    flags.get("--summary"), 0, 0, fps, null);
+                    flags.get("--summary"), 0, 0, fps, null, flags.get("--annotated"));
         }
 
         if (mode.equals(MODE_CLICK)) {
@@ -220,7 +230,7 @@ public final class ArgumentParser {
                 throw new ArgumentException(Problem.BAD_BOX, BAD_BOX_MESSAGE);
             }
             return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
-                    flags.get("--summary"), 0, 0, fps, box);
+                    flags.get("--summary"), 0, 0, fps, box, flags.get("--annotated"));
         }
 
         // color mode
@@ -243,7 +253,7 @@ public final class ArgumentParser {
         }
 
         return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
-                flags.get("--summary"), targetColor, threshold, fps, null);
+                flags.get("--summary"), targetColor, threshold, fps, null, flags.get("--annotated"));
     }
 
     /** The message for an --fps value that is not a number greater than zero. */

@@ -85,6 +85,17 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
      * @return the tracks in each sampled frame, plus the video's size and duration
      */
     public TrackingResult trackFrames() {
+        return trackFrames(null);
+    }
+
+    /**
+     * Same as {@link #trackFrames()}, and also hands every sampled frame, with the tracks found in
+     * it, to a listener (for example the writer of the annotated video).
+     *
+     * @param listener called once per sampled frame after the tracker has run, or null for none
+     * @return the tracks in each sampled frame, plus the video's size and duration
+     */
+    public TrackingResult trackFrames(FrameListener listener) {
         List<FrameTracks> frames = new ArrayList<>();
         double target = 0.0;
         int frameIndex = 0;
@@ -109,7 +120,11 @@ public class SamplingVideoGroupFinder implements VideoGroupFinder {
 
             List<Detection> detections = detector.detect(current.frame());
             List<Track> tracks = tracker.update(current.timestamp(), detections);
-            frames.add(new FrameTracks(frameIndex, current.timestamp(), tracks));
+            FrameTracks sampled = new FrameTracks(frameIndex, current.timestamp(), tracks);
+            frames.add(sampled);
+            if (listener != null) {
+                listener.onFrame(current.frame(), sampled);
+            }
             frameIndex++;
 
             // The next row is at least intervalSeconds after this one. Counting from the frame's
