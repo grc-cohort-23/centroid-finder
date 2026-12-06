@@ -38,3 +38,22 @@ test('GET /api/videos excludes non-video files', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.includes('notes.txt'), false);
 });
+
+test('GET /videos/:filename returns 404 JSON for a file that does not exist', async () => {
+  const res = await supertest(createApp()).get('/videos/does-not-exist.mp4');
+  assert.equal(res.status, 404);
+  assert.ok(res.body.error, 'should have an error field');
+});
+
+test('GET /videos/:filename does not return HTML for a missing file', async () => {
+  const res = await supertest(createApp()).get('/videos/no-such-file.mp4');
+  assert.ok(
+    !res.headers['content-type']?.includes('text/html'),
+    'should not return HTML for a missing video'
+  );
+});
+
+test('GET /videos/ is not a missing-video 404, because the Video Chooser page lives at /videos', async () => {
+  const res = await supertest(createApp()).get('/videos/');
+  assert.ok(!res.body?.error, 'should fall through to the SPA fallback, not return the video 404 JSON');
+});

@@ -30,6 +30,12 @@ export function createApp({ store } = {}) {
 
   app.use(express.json());
   app.use('/videos', express.static(config.videosDir));
+  // Return 404 JSON for a /videos/<name> path that the static handler did not serve.
+  // Without this, the SPA fallback below catches unknown video paths and returns HTML,
+  // which confuses <video> elements and fetch() callers expecting JSON errors.
+  // Only paths with a file name are caught: the app's own page lives at /videos (the Video
+  // Chooser), so /videos and /videos/ must still fall through to the SPA fallback.
+  app.use('/videos/:filename', (req, res) => res.status(404).json({ error: 'Video not found' }));
   app.use('/results', express.static(config.resultsDir));
 
   // Give every browser an anonymous `sid` cookie so jobs can be kept per session.

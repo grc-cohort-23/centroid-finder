@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- `GET /videos/:filename` now returns a `404 { error }` JSON response for a file that does not exist, instead of falling through to the SPA fallback and returning the app's HTML page. This was causing `<video>` elements and `fetch()` callers to receive HTML silently.
+
 ## [0.7.0] - 2026-12-04
 
 Multi-mode tracking, phase 1: the backend can now track by color (as before), by motion, by faces and by a box drawn on the first frame, and writes a tracks CSV and summary JSON for the new modes. Not in this release: any feature flag that is still off (`modes` is the one the demo needs; the ByteTrack tracker is built and tested but not used by a mode yet).
