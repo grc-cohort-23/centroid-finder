@@ -6,6 +6,8 @@
  * Pass a `store` to override the job store (useful in tests with an in-memory fake).
  * The default is a file-backed store pointing at config.jobsDir.
  */
+import { existsSync } from 'fs';
+import path from 'path';
 import express from 'express';
 import { config } from './config.js';
 import { createFileJobStore } from './lib/jobStore.js';
@@ -38,6 +40,16 @@ export function createApp({ store } = {}) {
   app.use(uploadRouter);
   app.use(createJobsRouter(jobStore));
   app.use(createMetadataRouter());
+
+  // Serve the pre-built React frontend when frontend-dist/ exists (Docker deployment).
+  // Paths not matched above fall through to index.html so React Router handles them.
+  if (existsSync(config.frontendDist)) {
+    app.use(express.static(config.frontendDist));
+    // Express 5 needs a named wildcard: a bare '*' throws at startup.
+    app.get('/{*splat}', (req, res) => {
+      res.sendFile(path.join(config.frontendDist, 'index.html'));
+    });
+  }
 
   return app;
 }

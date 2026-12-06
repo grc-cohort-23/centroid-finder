@@ -51,3 +51,6 @@ jobs/
 server/results_dir/
 server/jobs_dir/
 test.csv
+
+# Pre-built React app copied in for the Docker image (see Dockerfile)
+frontend-dist/

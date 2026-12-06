@@ -7,9 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `Dockerfile` and `.dockerignore`: one container that builds the processor JAR and serves the API plus a pre-built frontend (copied into `frontend-dist/`) from Express. The image runs as uid 1000 so it can write uploads and results on Hugging Face Spaces.
 - `CHANGELOG.md`, `docs/BRANCHING.md` and the shared `CLAUDE.md`: branching, release and versioning policy for both partners and their agents.
 
 ### Changed
+- The server serves `frontend-dist/` (with a React Router fallback to `index.html`) when that folder exists; without it, the API behaves as before.
 - CI now also runs on pull requests into and pushes to the `next` integration branch.
 
 ## Before v0.6.0
