@@ -213,3 +213,21 @@ it('shows preview errors and job failures and lets the user try again', () => {
   cy.contains('[role=alert]', 'Video processing failed.').should('be.visible')
   cy.contains('button', 'Process Video with These Settings').should('be.enabled')
 })
+
+it('displays estimated processing time from resolution and video length', () => {
+  cy.intercept('POST', '/api/preview', {
+    ...preview('timed'),
+    width: 1920,
+    height: 1080,
+    durationSeconds: 21.054,
+    totalFrames: 631,
+  })
+  cy.intercept('POST', '/jobs', { statusCode: 202, body: { jobId: 'timed-job', status: 'processing' } })
+  cy.intercept('GET', '/jobs/timed-job', { status: 'processing', elapsedSeconds: 5 })
+
+  cy.visit(filenameRoute)
+  cy.contains('Estimated processing time: ~1 min 37 sec (1920×1080 · 21 sec)').should('be.visible')
+  cy.contains('button', 'Process Video with These Settings').click()
+  cy.contains('Processing video…').should('be.visible')
+  cy.contains('Elapsed: 5 sec · ~1 min 32 sec remaining').should('be.visible')
+})
