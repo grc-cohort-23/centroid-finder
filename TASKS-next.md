@@ -32,8 +32,8 @@ The full rules are in `CLAUDE.md` (sections 2 and 3) and `docs/BRANCHING.md`. Th
 | Release | Mason | Drew | Moderator (unassigned) |
 |---|---|---|---|
 | Foundation (start of `v0.7.0`) | N-0b, N-3 | N-0a, N-1, N-2 | |
-| `v0.7.0` Multi-Mode Phase 1 + LiDAR Phase 0 | M1-B1, M1-B2, M1-B5, M1-B7, M1-F4, D-M1, D-B1, D-B3, D-B4 | M1-B3, M1-B4, M1-B6, M1-F1, M1-F2, M1-F3, D-B2 | M1-D1 |
-| `v0.8.0` Multi-Mode Phase 2 + LiDAR Phases 1 and 2 | M2-B1, M2-B3, M2-B4, M2-B5, M2-F3, M2-F4, D-B6, D-B9, D-F2 | M2-B2, M2-B6, M2-F1, M2-F2, D-B5, D-B7, D-B8, D-H1, D-F1, D-F3 | M2-B7, M2-F5 |
+| `v0.7.0` Multi-Mode Phase 1 | M1-B1, M1-B2, M1-B5, M1-B7, M1-F4 | M1-B3, M1-B4, M1-B6, M1-F1, M1-F2, M1-F3 | M1-D1 |
+| `v0.8.0` Multi-Mode Phase 2 + LiDAR Phases 0 to 2 | M2-B1, M2-B3, M2-B4, M2-B5, M2-F3, M2-F4, D-M1, D-B1, D-B3, D-B4, D-B6, D-B9, D-F2 | M2-B2, M2-B6, M2-F1, M2-F2, D-B2, D-B5, D-B7, D-B8, D-H1, D-F1, D-F3 | M2-B7, M2-F5 |
 | `v0.9.0` stretch | | | all M3-*, D-A1 to D-A3 |
 | Ideas | | | I-1 to I-9 |
 | **Count** | **20** | **20** | **13 tasks + 9 ideas** |
@@ -71,7 +71,7 @@ Order within each release is the suggested working order.
 - **N-0b:** one helper in `src/lib/featureFlags.js` (`isEnabled(name)`), reading a comma-separated `VITE_FEATURES`; unit tests; documented in `.env.example` if the frontend has one, otherwise in `docs/CODE-MAP.md`.
 - **N-3:** backend: commit the expected `ball.mp4` CSV as a fixture (the end-to-end test already produces it). Frontend: a unit test that runs `src/lib/centroid/` on the same sampled frames and compares within 1 px. If the frames can't be decoded in plain Node, compare on a few extracted PNG frames committed as fixtures instead. Ask Drew before touching the CI workflow.
 
-### `v0.7.0`: Multi-Mode Phase 1 and LiDAR Phase 0
+### `v0.7.0`: Multi-Mode Phase 1
 
 | ID | Repo | PR title | Branch | Depends on |
 |---|---|---|---|---|
@@ -80,21 +80,20 @@ Order within each release is the suggested working order.
 | M1-B5 | B | `Feature: Motion mode (OpenCV MOG2) with an IoU tracker` | `feature/motion-mode` | M1-B2 |
 | M1-B7 | B | `Feature: Faces mode (YuNet via OpenCV FaceDetectorYN) and a model download script` | `feature/faces-mode` | M1-B2 |
 | M1-F4 | F | `Feature: WebGPU preview of Faces on the thumbnail (onnxruntime-web, WASM fallback)` | `feature/webgpu-faces-preview` | M1-B7, N-0b |
-| D-M1 | M | Record 3 sample clips with Stray Scanner on the iPhone 14 Pro and measure true distances (no PR) | | none |
-| D-B1 | B | `Documentation: depth session bundle spec in docs/planning/depthBundle.md` | `docs/depth-bundle-spec` | D-M1 |
-| D-B3 | B | `Feature: DepthProjector turns a 2D centroid plus mask into a world-space 3D point` | `feature/depth-projector` | D-B2 |
-| D-B4 | B | `Tests: 3D centroid matches tape-measured distance on the sample bundles` | `tests/depth-projector-accuracy` | D-B3 |
 
 - **M1-B1:** no behavior change. `VideoSummaryApp` output on `ball.mp4` must stay byte-identical; prove it with the existing end-to-end test.
 - **M1-B2:** `VideoSummaryApp` keeps its positional args. Detection modes default to about 10 fps sampling.
 - **M1-B7:** model files are downloaded by a script (`processor/scripts/` or similar), never committed; note YuNet's license (MIT) in the catalog entry.
 - **M1-F4:** needs Mason's OK for the new `onnxruntime-web` dependency (MIT). Behind the `webgpu` flag.
-- **D-M1:** Mason has the iPhone 14 Pro. Keep each clip under about 20 s so the sample bundles stay small enough to commit (or store them as a release asset if not).
 
-### `v0.8.0`: Multi-Mode Phase 2 and LiDAR Phases 1 and 2
+### `v0.8.0`: Multi-Mode Phase 2 and LiDAR Phases 0 to 2
 
 | ID | Repo | PR title | Branch | Depends on |
 |---|---|---|---|---|
+| D-M1 | M | Record 3 sample clips with Stray Scanner on the iPhone 14 Pro and measure true distances (no PR) | | none |
+| D-B1 | B | `Documentation: depth session bundle spec in docs/planning/depthBundle.md` | `docs/depth-bundle-spec` | D-M1 |
+| D-B3 | B | `Feature: DepthProjector turns a 2D centroid plus mask into a world-space 3D point` | `feature/depth-projector` | D-B2 |
+| D-B4 | B | `Tests: 3D centroid matches tape-measured distance on the sample bundles` | `tests/depth-projector-accuracy` | D-B3 |
 | M2-B1 | B | `Feature: ONNX Runtime Java and RF-DETR Nano for the Objects mode with a class filter` | `feature/objects-mode-rfdetr` | M1-B4 |
 | M2-B3 | B | `Feature: Cars mode with counts and a crossing line` | `feature/cars-mode` | M2-B1, M2-B2 |
 | M2-B4 | B | `Feature: Animals and birds mode (RF-DETR filtered classes)` | `feature/animals-mode` | M2-B1, M2-B2 |
@@ -105,6 +104,7 @@ Order within each release is the suggested working order.
 | M2-F4 | F | `Feature: Live mode from the camera (overlay, record, counters, event log)` | `feature/live-mode` | M2-F3 |
 | D-F2 | F | `Feature: point cloud viewer with React Three Fiber, 3D track and camera path` | `feature/point-cloud-viewer` | D-B9, D-F1 |
 
+- **D-M1:** Mason has the iPhone 14 Pro. Keep each clip under about 20 s so the sample bundles stay small enough to commit (or store them as a release asset if not).
 - **M2-B1:** new dependency `onnxruntime` (Java, MIT); ask first. RF-DETR weights are Apache 2.0; download by script.
 - **M2-F3:** the server needs a small "accept a finished job" route; coordinate with Drew, who owns `server/routes/`, and let him add it or approve you adding it.
 - **M2-F4:** behind the `live` flag. Creates a new page; Drew reviews the page against the app's layout and theme.
@@ -127,14 +127,13 @@ Order within each release is the suggested working order.
 - **N-1:** this is the parked B-H1 from `TASKS.md`. One Dockerfile: Java 21, Node 20+, ffmpeg; builds the JAR; copies a built frontend (`npm run build` output) and serves it with `express.static` plus an SPA fallback. Starts with no `.env`.
 - **N-2:** `docs/deploy.md`. Covers the LiDAR plan's hosting table too, so D-H1 only adds the bundle-upload part.
 
-### `v0.7.0`: Multi-Mode Phase 1 and LiDAR Phase 0
+### `v0.7.0`: Multi-Mode Phase 1
 
 | ID | Repo | PR title | Branch | Depends on |
 |---|---|---|---|---|
 | M1-B3 | B | `Feature: mode catalog (server/lib/modes.js) and GET /api/modes` | `feature/mode-catalog` | N-0a |
 | M1-B4 | B | `Feature: /process accepts mode and params; jobRunner builds args per mode; jobs store mode` | `feature/process-mode-param` | M1-B2, M1-B3 |
 | M1-B6 | B | `Feature: Click to track mode (OpenCV CSRT) from a box on the first frame` | `feature/click-to-track-mode` | M1-B2 |
-| D-B2 | B | `Feature: DepthBundleReader reads meta, frames.csv, intrinsics, depth and confidence PNGs` | `feature/depth-bundle-reader` | D-B1 |
 | M1-F1 | F | `Feature: mode gallery built from GET /api/modes; Color keeps the picker and slider` | `feature/mode-gallery` | M1-B3, N-0b |
 | M1-F2 | F | `Feature: settings panels for Motion, Click to track (draw a box) and Faces` | `feature/mode-settings` | M1-F1 |
 | M1-F3 | F | `Feature: results list tracks and counts per label; exports per track` | `feature/track-results` | M1-B4 |
@@ -145,10 +144,11 @@ Order within each release is the suggested working order.
 - **M1-F1:** the Color mode card opens today's picker and slider unchanged. Hidden while `modes` is off.
 - **M1-F2:** "Click to track" lets the user drag a box on the thumbnail; Faces has a "blur faces in the output" toggle (wired up later in M3-B6).
 
-### `v0.8.0`: Multi-Mode Phase 2 and LiDAR Phases 1 and 2
+### `v0.8.0`: Multi-Mode Phase 2 and LiDAR Phases 0 to 2
 
 | ID | Repo | PR title | Branch | Depends on |
 |---|---|---|---|---|
+| D-B2 | B | `Feature: DepthBundleReader reads meta, frames.csv, intrinsics, depth and confidence PNGs` | `feature/depth-bundle-reader` | D-B1 |
 | M2-B2 | B | `Feature: ByteTrack tracker (Kalman filter and two-pass IoU matching)` | `feature/bytetrack` | M1-B2 |
 | M2-B6 | B | `Feature: POST /preview/:filename?mode= detects on one frame` | `feature/server-preview` | M2-B1 |
 | D-B5 | B | `Feature: POST /api/captures uploads and validates a bundle zip` | `feature/captures-upload` | D-B1, `v0.6.0` session ids |

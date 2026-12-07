@@ -9,8 +9,8 @@ Written 2026-12-03 from the plans in this folder. This is the work queue for the
 | Release | Lands on `main` when | Contents |
 |---|---|---|
 | `v0.6.0` | Wave 6 is finished (on `main`, not from `next`) | Everything in `TASKS.md` Wave 6, including Supabase removal and session ids |
-| `v0.7.0` | Multi-Mode Phase 1 is demoable | Foundation (N-*), Multi-Mode Phase 1 (M1-*), LiDAR Phase 0 (D-M1, D-B1 to D-B4, no UI) |
-| `v0.8.0` | Phase 2 is demoable | Multi-Mode Phase 2 (M2-*) with Live mode, LiDAR Phases 1 and 2 (depth upload, `depth3d`, 3D viewer) |
+| `v0.7.0` | Multi-Mode Phase 1 is demoable | Foundation (N-*), Multi-Mode Phase 1 (M1-*). LiDAR Phase 0 moved to `v0.8.0` on 2026-12-07: it waits on the iPhone clips |
+| `v0.8.0` | Phase 2 is demoable | Multi-Mode Phase 2 (M2-*) with Live mode, LiDAR Phases 0 to 2 (sample clips and bundle spec, depth upload, `depth3d`, 3D viewer) |
 | `v0.9.0` | Stretch modes are demoable | Multi-Mode Phase 3 (M3-*), LiDAR Phase 3 (Swift app, live depth) if there is a Mac |
 | `v1.0.0` | Final hand-in | Whatever is on `main` at the end, with the README and demo video |
 
