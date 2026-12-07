@@ -99,19 +99,26 @@ function createApp({
 
             const dimensions = stdout.match(/^Frame size: (\d+),\s*(\d+)\s*$/m);
             const coordinates = stdout.match(/^Centroid: (-?\d+),\s*(-?\d+)\s*$/m);
+            const durationMatch = stdout.match(/^Duration: (\d+(?:\.\d+)?)\s*$/m);
+            const framesMatch = stdout.match(/^Total frames: (\d+)\s*$/m);
+            const estimateMatch = stdout.match(/^Estimated time: (\d+(?:\.\d+)?)\s*$/m);
             const [, width, height] = (dimensions ?? []).map(Number);
             const [, x, y] = (coordinates ?? []).map(Number);
             const hasValidCentroid = (x === -1 && y === -1) || (x >= 0 && x < width && y >= 0 && y < height);
             if (!width || !height || !hasValidCentroid || !(await isFile(original)) || !(await isFile(binarized))) {
                 throw new Error('Java did not produce both images and valid frame coordinates.');
             }
-            res.json({
+            const payload = {
                 originalUrl: `/previews/${previewId}/original.png`,
                 previewUrl: `/previews/${previewId}/binarized.png`,
                 width,
                 height,
                 centroid: { x, y },
-            });
+            };
+            if (durationMatch) payload.durationSeconds = Number(durationMatch[1]);
+            if (framesMatch) payload.totalFrames = Number(framesMatch[1]);
+            if (estimateMatch) payload.estimatedSeconds = Number(estimateMatch[1]);
+            res.json(payload);
         } catch (error) {
             await fs.rm(directory, { recursive: true, force: true }).catch(console.error);
             console.error('Preview generation failed:', error.message);
@@ -127,7 +134,7 @@ function createApp({
         const staged = path.join(outputDir, `.${filename}`);
         await fs.mkdir(outputDir, { recursive: true });
 
-        jobs.set(jobId, { status: 'processing' });
+        jobs.set(jobId, { status: 'processing', startedAt: Date.now() });
         const javaProcess = spawnJob(['-jar', jarPath, inputVideo, staged, color, threshold]);
         let reportedError = false;
         // The original Java CLI can log a processing error and still exit with code 0.
@@ -160,7 +167,13 @@ function createApp({
         }
 
         const job = jobs.get(jobId);
-        if (job) return res.json({ jobId, ...job });
+        if (job) {
+            if (job.status === 'processing' && typeof job.startedAt === 'number') {
+                const elapsedSeconds = Math.max(0, Math.round((Date.now() - job.startedAt) / 1000));
+                return res.json({ jobId, status: job.status, elapsedSeconds });
+            }
+            return res.json({ jobId, ...job });
+        }
 
         const csvFilename = `${jobId}_output.csv`;
         if (await isFile(path.join(outputDir, csvFilename))) {

@@ -38,11 +38,14 @@ Returns `200` after generating the original and binarized PNGs for the first vid
   "previewUrl": "/previews/21ad8760-4512-45a0-82dc-3178fee10b0e/binarized.png",
   "width": 320,
   "height": 240,
-  "centroid": { "x": 79, "y": 59 }
+  "centroid": { "x": 79, "y": 59 },
+  "durationSeconds": 21.054,
+  "totalFrames": 631,
+  "estimatedSeconds": 96.71
 }
 ```
 
-`width` and `height` are in pixels. Centroid coordinates are zero-based from the top-left corner. A centroid of `{ "x": -1, "y": -1 }` means the frame has no matching pixel group. Fetch either PNG with `GET` on its returned URL. Preview generation failures return `500`.
+`width` and `height` are in pixels. Centroid coordinates are zero-based from the top-left corner. A centroid of `{ "x": -1, "y": -1 }` means the frame has no matching pixel group. When video track metadata is available, `durationSeconds`, `totalFrames`, and `estimatedSeconds` are included so the client can display processing time estimates. Fetch either PNG with `GET` on its returned URL. Preview generation failures return `500`.
 
 ## `POST /jobs`
 
@@ -64,7 +67,7 @@ Pass the UUID returned by `POST /jobs`. Poll while the status is `processing`. E
 
 | `status` | Additional fields |
 | --- | --- |
-| `processing` | None. |
+| `processing` | `elapsedSeconds`, whole seconds since the job started. |
 | `completed` | `downloadUrl`, a relative path under `/outputs/`. Fetch it with `GET` to download the CSV. |
 | `failed` | `error`, a description of the failure. |
 

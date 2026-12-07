@@ -28,6 +28,9 @@ import withRequestStatus from './withRequestStatus'
  * @property {number} width - Frame width in pixels.
  * @property {number} height - Frame height in pixels.
  * @property {Centroid} centroid - Centroid of matching pixels.
+ * @property {number} [durationSeconds] - Video duration in seconds.
+ * @property {number} [totalFrames] - Total number of frames in the video.
+ * @property {number} [estimatedSeconds] - Backend-computed estimated processing duration in seconds.
  */
 
 const previewDelay = 300
@@ -186,7 +189,7 @@ export default function PreviewPage({ filename, threshold, setThreshold, targetC
         loadingMessage="Generating preview…"
       />
       {displayed && error && <Alert severity="error">{error} Showing the previous preview.</Alert>}
-      <ProcessingJob settings={settings} />
+      <ProcessingJob settings={settings} preview={preview} />
     </section>
   )
 }

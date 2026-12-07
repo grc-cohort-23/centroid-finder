@@ -251,3 +251,47 @@ test('rejects a partial CSV when the original Java code logs a failure but exits
     assert.equal((await app.get('/jobs/11111111-1111-4111-8111-111111111111')).status, 404);
     assert.equal((await app.get('/jobs/invalid')).status, 400);
 });
+
+test('includes video duration, frame count, and estimated processing time from Java preview output', async (t) => {
+    const runPreview = async ([, , , , , binary, , , original]) => {
+        await Promise.all([fs.writeFile(binary, 'binary'), fs.writeFile(original, 'original')]);
+        return {
+            stdout: [
+                'Frame size: 1920,1080',
+                'Duration: 21.054',
+                'Total frames: 631',
+                'Estimated time: 96.71',
+                'Centroid: 100,200',
+            ].join('\n'),
+        };
+    };
+    const app = await startApp(t, { runPreview });
+
+    const response = await app.post('/api/preview', settings);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.width, 1920);
+    assert.equal(body.height, 1080);
+    assert.equal(body.durationSeconds, 21.054);
+    assert.equal(body.totalFrames, 631);
+    assert.equal(body.estimatedSeconds, 96.71);
+});
+
+test('reports elapsedSeconds while a processing job is active', async (t) => {
+    const child = fakeChildProcess();
+    const app = await startApp(t, { spawnJob: () => child });
+    const response = await app.post('/jobs', settings);
+    assert.equal(response.status, 202);
+    const { jobId } = await response.json();
+
+    const statusResponse = await app.get(`/jobs/${jobId}`);
+    assert.equal(statusResponse.status, 200);
+    const body = await statusResponse.json();
+    assert.equal(body.status, 'processing');
+    assert.equal(typeof body.elapsedSeconds, 'number');
+    assert.ok(body.elapsedSeconds >= 0);
+
+    child.stderr.end();
+    child.emit('close', 1);
+    await waitForJob(app, jobId, 'failed');
+});
