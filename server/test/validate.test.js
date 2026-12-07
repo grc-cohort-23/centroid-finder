@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox, isValidClasses, isValidConfidence, COCO_CLASS_NAMES } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox, isValidClasses, isValidConfidence, isValidLine, COCO_CLASS_NAMES } from '../lib/validate.js';
 
 // --- isSafeFilename ---
 
@@ -237,4 +237,24 @@ test('isValidConfidence rejects non-string input', () => {
   assert.ok(!isValidConfidence(0.5));
   assert.ok(!isValidConfidence(['0.5']));
   assert.ok(!isValidConfidence(undefined));
+});
+
+// --- isValidLine ---
+
+test('isValidLine accepts four whole numbers as x1,y1,x2,y2 with two different points', () => {
+  assert.ok(isValidLine('0,60,120,60'));
+  assert.ok(isValidLine('60,0,60,119'));
+  assert.ok(isValidLine('-5,0,100,100'));
+  assert.ok(isValidLine('0,0,1,0'));
+});
+
+test('isValidLine rejects lines where both points are the same', () => {
+  assert.ok(!isValidLine('60,60,60,60'));
+  assert.ok(!isValidLine('0,0,0,0'));
+});
+
+test('isValidLine rejects wrong number of parts, non-integers and non-strings', () => {
+  for (const bad of ['0,60,120', '0,60,120,60,10', '0.5,60,120,60', 'a,b,c,d', '', 42, null, undefined]) {
+    assert.ok(!isValidLine(bad), JSON.stringify(bad));
+  }
 });

@@ -25,7 +25,8 @@ import { access } from 'fs/promises';
  * @param {string}   [opts.mode]         - TrackingApp mode id; omit to use VideoSummaryApp
  * @param {string}   [opts.box]          - "x,y,w,h" bounding box string, click mode
  * @param {string}   [opts.classes]      - comma-separated COCO class names, objects mode
- * @param {string}   [opts.confidence]   - float 0–1 as string, objects mode
+ * @param {string}   [opts.confidence]   - float 0–1 as string, objects/animals/cars mode
+ * @param {string}   [opts.line]         - "x1,y1,x2,y2" counting line, cars mode
  * @param {Function} [opts.spawnFn]      - injectable spawn function; defaults to child_process.spawn
  * @param {Function}  opts.updateJob     - `store.updateJob` from the injected job store
  */
@@ -42,6 +43,7 @@ export function runJob({
   box,
   classes,
   confidence,
+  line,
   spawnFn = nodeSpawn,
   updateJob,
 }) {
@@ -64,6 +66,9 @@ export function runJob({
       if (confidence) args.push('--confidence', confidence);
     } else if (mode === 'animals') {
       if (confidence) args.push('--confidence', confidence);
+    } else if (mode === 'cars') {
+      if (confidence) args.push('--confidence', confidence);
+      if (line) args.push('--line', line);
     }
     if (annotatedPath) {
       args.push('--annotated', annotatedPath);

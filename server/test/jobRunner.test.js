@@ -515,3 +515,58 @@ test('with mode=animals and no confidence, no --confidence flag is added', async
   assert.equal(args.includes('--confidence'), false);
   assert.equal(args.includes('--classes'), false);
 });
+
+// --- cars mode param tests ---
+
+test('with mode=cars and line, --line flag is passed to TrackingApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000021';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'cars',
+    line: '0,60,120,60',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'cars');
+  assert.ok(args.includes('--line'));
+  assert.equal(args[args.indexOf('--line') + 1], '0,60,120,60');
+  assert.equal(args.includes('--classes'), false);
+});
+
+test('with mode=cars and confidence, --confidence is passed and --line is omitted without line', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000022';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'cars',
+    confidence: '0.5',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.ok(args.includes('--confidence'));
+  assert.equal(args[args.indexOf('--confidence') + 1], '0.5');
+  assert.equal(args.includes('--line'), false);
+});

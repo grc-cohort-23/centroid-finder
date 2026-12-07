@@ -3,13 +3,13 @@ import { access } from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
-import { isSafeFilename, isValidColor, isValidThreshold, isValidBox, isValidClasses, isValidConfidence } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isValidBox, isValidClasses, isValidConfidence, isValidLine } from '../lib/validate.js';
 import { runJob } from '../lib/jobRunner.js';
 import { isEnabled } from '../lib/features.js';
 import { getMode } from '../lib/modes.js';
 
 /** The modes that TrackingApp can run today; keep in step with the processor's --mode values. */
-const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces', 'objects', 'animals']);
+const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces', 'objects', 'animals', 'cars']);
 
 /**
  * Creates the process router wired to a specific job store.
@@ -47,7 +47,7 @@ export function createProcessRouter(store, {
    */
   router.post('/process/:filename', async (req, res) => {
     const { filename } = req.params;
-    const { targetColor, threshold, mode, box, classes, confidence } = req.query;
+    const { targetColor, threshold, mode, box, classes, confidence, line } = req.query;
 
     // A request with mode requires the `modes` feature flag.
     if (mode) {
@@ -86,6 +86,13 @@ export function createProcessRouter(store, {
     } else if (mode === 'animals') {
       if (confidence !== undefined && !isValidConfidence(confidence)) {
         return res.status(400).json({ error: 'Invalid confidence: must be a number greater than 0 and at most 1.' });
+      }
+    } else if (mode === 'cars') {
+      if (confidence !== undefined && !isValidConfidence(confidence)) {
+        return res.status(400).json({ error: 'Invalid confidence: must be a number greater than 0 and at most 1.' });
+      }
+      if (line !== undefined && !isValidLine(line)) {
+        return res.status(400).json({ error: 'Invalid line: must be x1,y1,x2,y2 whole numbers with two different points.' });
       }
     } else if (mode === 'motion' || mode === 'faces') {
       // These modes have no settings. A color or box sent with them is simply not used.
@@ -167,6 +174,7 @@ export function createProcessRouter(store, {
         box,
         classes,
         confidence,
+        line,
         updateJob: updateJobTracked,
         ...(spawnFn && { spawnFn }),
       });

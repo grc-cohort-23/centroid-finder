@@ -64,6 +64,24 @@ export function isValidBox(box) {
   return nums[2] > 0 && nums[3] > 0;
 }
 
+/**
+ * Returns true if `line` is a valid counting-line string in `x1,y1,x2,y2` format where all four
+ * values are whole numbers and the two points differ (a line needs a direction).
+ * Used to validate the `line` query parameter of `POST /process?mode=cars`.
+ *
+ * @param {unknown} line
+ * @returns {boolean}
+ */
+export function isValidLine(line) {
+  if (typeof line !== 'string') return false;
+  const parts = line.split(',');
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => Number(p.trim()));
+  if (nums.some((n) => !Number.isInteger(n) || isNaN(n))) return false;
+  // The two points must differ — a line needs a direction (mirrors Line.java)
+  return !(nums[0] === nums[2] && nums[1] === nums[3]);
+}
+
 /** The 80 COCO class names the RF-DETR model recognises. Must stay in sync with CocoClasses.java. */
 export const COCO_CLASS_NAMES = new Set([
   'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck',

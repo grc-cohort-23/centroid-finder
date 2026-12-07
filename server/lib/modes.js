@@ -98,6 +98,30 @@ const MODES = [
     ],
   },
   {
+    id: 'cars',
+    name: 'Cars',
+    description: 'Detects and tracks vehicles using RF-DETR (bicycle, car, motorcycle, bus, truck). Optionally counts crossings of a line.',
+    speed: 'slow',
+    experimental: true,
+    license: 'Apache-2.0',
+    params: [
+      {
+        name: 'confidence',
+        type: 'float',
+        required: false,
+        min: 0,
+        max: 1,
+        description: 'Minimum detection confidence from 0 to 1 (default 0.4).',
+      },
+      {
+        name: 'line',
+        type: 'line',
+        required: false,
+        description: 'Counting line as x1,y1,x2,y2 whole-number pixel coordinates (two different points). When given, the summary includes a crossings object with left_to_right and right_to_left counts per label.',
+      },
+    ],
+  },
+  {
     id: 'animals',
     name: 'Animals',
     description: 'Detects and tracks the ten COCO animal classes using RF-DETR.',
