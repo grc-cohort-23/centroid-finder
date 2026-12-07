@@ -274,7 +274,18 @@ GitHub Actions runs the Java tests on every pull request to `main`.
     - **Video List and Thumbnail Routes:** I created the routes that allow the frontend to retrieve the list of available videos and their thumbnail previews. These are used on the application's main page to display the videos.
     - **Database Connection Handling (PR #7):** I updated the server to handle database connection errors without crashing. Before this change, losing the database connection could cause the entire server to stop running. This made the backend more reliable.
 - **Paris:**
+    - **DFS Group Finder and Tests:** I wrote `DfsBinaryGroupFinder`, which finds the connected groups of pixels with a stack and sorts them biggest first. I also wrote most of its tests and the input checks, like null images and rows of different lengths.
+    - **Maven and Video Processor Design:** I moved the project to Maven, compared video libraries in `options.md` (we picked JavaCV), and wrote `plan.md`. Then I built the pieces it describes: `ArgumentParser`, `CSVOutputWriter`, `JavaCVFrameReader`, and the JAR.
+    - **Server Jobs:** I split the repo into `processor/` and `server/`, wrote `serverPlan.md`, and made `POST /process` start the JAR in the background and save the job's result when it finishes. I also added the checks that reject a bad color, threshold, or video file.
+    - **Frontend:** I added the processing controls, the job status polling, the Cypress tests, and the one-command start script, and I worked on the bigger UI upgrade (results page, chart, and color tools).
+    - **Speed and Direction (Easy goal):** I wrote `SpeedDirectionCalculator` and `SpeedDirectionApp` with tests, had the server run it after every job, and added the SPEED readout next to the video.
+    - **Two-Color Tracking (main goal):** I made the server run a two-color job (`startTwoColorJob`) and made the frontend draw each object's path in its own color. I also made the script for the test videos and ran the final check.
+    - **Planning:** I wrote `ideas.md` and `goals.md`, split up the work, and made the demo GIF.
 - **Nadia:**
+
+### How we used AI
+
+We used AI tools (Claude Code and GitHub Copilot) throughout the project. Early on, we wrote the core Java classes ourselves and used AI mostly for tests, marking those commits with "AI Used". Later, with our professor's OK, we used it more: to help write code (like the frontend upgrade, the processing speed-up, and the server and frontend parts of our goals), to review our code, and to make test videos. We planned the work, reviewed and tested every change ourselves, and made all the commits. Each of us can explain the parts we worked on.
 
 ## License
 
