@@ -19,3 +19,4 @@ Create a new file "ideas.md". With your partner, put down a ton of ideas! A smal
 8- Familiar face identification (use markers, other software can do things based on if it's a stranger or not)
 9- Centroid Object Total Count (How many moving animals/creatures are on camera?)
 10- Frame Similarity Optimization (Is the last frame too similar to the last one? Can skip some processing)
+11- Binarized video
