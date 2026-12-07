@@ -267,7 +267,6 @@ GitHub Actions runs the Java tests on every pull request to `main`.
 
 ## Who did what
 
-<!-- Paris and Nadia: add your own lines below. Also agree on one honest sentence about how we used AI. -->
 
 - **Jessica:**
     - **VideoSummaryApp:** I worked on the main Java application that processes the video, tracks the object in each frame, and saves the tracking results to a CSV file.
@@ -283,6 +282,12 @@ GitHub Actions runs the Java tests on every pull request to `main`.
     - **Two-Color Tracking (main goal):** I made the server run a two-color job (`startTwoColorJob`) and made the frontend draw each object's path in its own color. I also made the script for the test videos and ran the final check.
     - **Planning:** I wrote `ideas.md` and `goals.md`, split up the work, and made the demo GIF.
 - **Nadia:**
+   - **Database:** I set up our team's Neon PostgreSQL database and created the jobs table in server/schema.sql. I also connected our server to the database using pg and tested the connection.  
+   - **Job Store:** I created the JobStore interface, FakeJobStore for testing, and NeonJobStore to store jobs in our database. I also handled the naming differences between the database and our code and added UUID validation so that an invalid ID returns a 404 instead of a 500 error.
+   - **API:** I created the GET /process/{jobId}/status endpoint and wrote 5 tests to make sure it works correctly, including when the database is unavailable.
+   - **NeonJobStore Tests (PR #3):** I added tests for creating jobs, marking jobs as completed or failed, and checking how the application handles database errors.
+   - **Documentation (PR #5):** I added Javadoc to ImageCentroidTracker and corrected the comment in BinaryGroupFinder to better explain how ties are handled.
+   - **Two-Color Tracking (Main Goal):** I created MultiObjectCsvMerger and MultiObjectApp to support tracking two different colors. These combine the CSV files for each color into one CSV file with separate object IDs. I also wrote 9 tests to make sure everything works correctly.
 
 ### How we used AI
 
