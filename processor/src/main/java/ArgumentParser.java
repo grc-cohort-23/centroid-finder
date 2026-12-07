@@ -80,10 +80,19 @@ public final class ArgumentParser {
      *        every other mode)
      * @param confidence the objects mode's lowest probability to keep, 0 to 1 (the default in every
      *        other mode, where it is not used)
+     * @param line the cars mode's counting line, or null when --line was not given (null in every other mode)
      */
     public record TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
             String summaryJsonPath, int targetColor, int threshold, double fps, Box box,
-            String annotatedVideoPath, java.util.Set<Integer> classIds, double confidence) {
+            String annotatedVideoPath, java.util.Set<Integer> classIds, double confidence, Line line) {
+
+        /** The arguments of a run without a counting line (every mode except cars). */
+        public TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
+                String summaryJsonPath, int targetColor, int threshold, double fps, Box box,
+                String annotatedVideoPath, java.util.Set<Integer> classIds, double confidence) {
+            this(mode, inputVideoPath, tracksCsvPath, summaryJsonPath, targetColor, threshold, fps, box,
+                    annotatedVideoPath, classIds, confidence, null);
+        }
 
         /** The arguments of a run with no objects settings (every mode except objects). */
         public TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
@@ -103,8 +112,9 @@ public final class ArgumentParser {
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color|click|motion|faces|objects|animals] "
-            + "[--color RRGGBB --threshold N | --box x,y,w,h | --classes person,car --confidence 0.4 | --confidence 0.4] "
+            + "--summary <summary.json> [--mode color|click|motion|faces|objects|animals|cars] "
+            + "[--color RRGGBB --threshold N | --box x,y,w,h | --classes person,car --confidence 0.4 | "
+            + "--confidence 0.4 [--line x1,y1,x2,y2]] "
             + "[--fps N] [--annotated <video.mp4>]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
@@ -131,17 +141,41 @@ public final class ArgumentParser {
      */
     static final String MODE_ANIMALS = "animals";
 
+    /**
+     * Cars mode: the objects mode with a fixed list of vehicle classes (bicycle, car, motorcycle, bus, truck,
+     * see {@link CocoClasses#VEHICLES}). It takes --confidence and an optional --line, and counts the tracks
+     * that cross the line in each direction.
+     */
+    static final String MODE_CARS = "cars";
+
     /** The objects mode's lowest probability when --confidence is not given. */
     static final double DEFAULT_OBJECT_CONFIDENCE = 0.4;
+
+    /** The message for a --line that is not four whole numbers for two different points. */
+    static final String BAD_LINE_MESSAGE = "--line must be four whole numbers x1,y1,x2,y2 for two different points.";
+
+    /**
+     * The class list a mode has built in, if it has one.
+     *
+     * @param mode a tracking mode id
+     * @return the animal classes for animals, the vehicle classes for cars, and null for every other mode
+     *         (objects takes its list from --classes)
+     */
+    static java.util.Set<Integer> fixedClasses(String mode) {
+        if (MODE_ANIMALS.equals(mode)) {
+            return CocoClasses.ANIMALS;
+        }
+        return MODE_CARS.equals(mode) ? CocoClasses.VEHICLES : null;
+    }
 
     /**
      * Says whether a mode runs the RF-DETR object detector (and so uses ByteTrack and takes --confidence).
      *
      * @param mode a tracking mode id
-     * @return true for the objects and animals modes
+     * @return true for the objects, animals and cars modes
      */
     static boolean usesObjectDetector(String mode) {
-        return MODE_OBJECTS.equals(mode) || MODE_ANIMALS.equals(mode);
+        return MODE_OBJECTS.equals(mode) || MODE_ANIMALS.equals(mode) || MODE_CARS.equals(mode);
     }
 
     /** The message for a --confidence value outside 0 to 1. */
@@ -212,7 +246,7 @@ public final class ArgumentParser {
         java.util.Map<String, String> flags = new java.util.HashMap<>();
         for (int i = 0; i < args.length; i += 2) {
             String flag = args[i];
-            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box", "--annotated", "--classes", "--confidence").contains(flag)) {
+            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box", "--annotated", "--classes", "--confidence", "--line").contains(flag)) {
                 throw new ArgumentException(Problem.BAD_USAGE, "Unknown argument: " + flag + "\n" + TRACKING_USAGE);
             }
             if (i + 1 >= args.length) {
@@ -235,9 +269,12 @@ public final class ArgumentParser {
             throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
         }
         if (!mode.equals(MODE_OBJECTS) && flags.containsKey("--classes")) {
-            throw new ArgumentException(Problem.BAD_USAGE, mode.equals(MODE_ANIMALS)
-                    ? "The animals mode has a fixed list of animals; use --mode objects --classes ... for your own list\n" + TRACKING_USAGE
+            throw new ArgumentException(Problem.BAD_USAGE, fixedClasses(mode) != null
+                    ? "The " + mode + " mode has a fixed list of classes; use --mode objects --classes ... for your own list\n" + TRACKING_USAGE
                     : "The " + mode + " mode does not use --classes\n" + TRACKING_USAGE);
+        }
+        if (!mode.equals(MODE_CARS) && flags.containsKey("--line")) {
+            throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use --line\n" + TRACKING_USAGE);
         }
         if (!usesObjectDetector(mode) && flags.containsKey("--confidence")) {
             throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use --confidence\n" + TRACKING_USAGE);
@@ -261,8 +298,16 @@ public final class ArgumentParser {
                     throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use " + other + "\n" + TRACKING_USAGE);
                 }
             }
-            java.util.Set<Integer> classIds = mode.equals(MODE_ANIMALS) ? CocoClasses.ANIMALS
+            java.util.Set<Integer> classIds = fixedClasses(mode) != null ? fixedClasses(mode)
                     : flags.containsKey("--classes") ? parseClasses(flags.get("--classes")) : null;
+            Line line = null;
+            if (flags.containsKey("--line")) {
+                try {
+                    line = Line.parse(flags.get("--line"));
+                } catch (IllegalArgumentException e) {
+                    throw new ArgumentException(Problem.BAD_USAGE, BAD_LINE_MESSAGE);
+                }
+            }
             double confidence = DEFAULT_OBJECT_CONFIDENCE;
             if (flags.containsKey("--confidence")) {
                 try {
@@ -275,7 +320,7 @@ public final class ArgumentParser {
                 }
             }
             return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
-                    flags.get("--summary"), 0, 0, fps, null, flags.get("--annotated"), classIds, confidence);
+                    flags.get("--summary"), 0, 0, fps, null, flags.get("--annotated"), classIds, confidence, line);
         }
 
         if (mode.equals(MODE_MOTION) || mode.equals(MODE_FACES)) {

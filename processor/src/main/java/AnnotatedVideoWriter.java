@@ -34,10 +34,14 @@ public class AnnotatedVideoWriter implements FrameListener, AutoCloseable {
         new Color(0x911EB4), new Color(0x00BCD4), new Color(0xFFE119), new Color(0xF032E6),
     };
 
+    /** The counting line and its totals are drawn in this yellow. */
+    private static final Color LINE_COLOR = new Color(0xFFE119);
+
     private final String outputPath;
     private final double fps;
     private final Java2DFrameConverter converter = new Java2DFrameConverter();
     private FFmpegFrameRecorder recorder;
+    private LineCounter lineCounter;
     private BufferedImage canvas;
     private int framesWritten;
 
@@ -48,6 +52,16 @@ public class AnnotatedVideoWriter implements FrameListener, AutoCloseable {
     public AnnotatedVideoWriter(String outputPath, double fps) {
         this.outputPath = outputPath;
         this.fps = fps;
+    }
+
+    /**
+     * Draws a counting line, and how many tracks have crossed it so far, on every frame. The counter must
+     * be given each frame before this writer is (so the numbers include the current frame).
+     *
+     * @param counter the counter whose line and counts to draw, or null for none
+     */
+    public void showLine(LineCounter counter) {
+        this.lineCounter = counter;
     }
 
     /**
@@ -66,7 +80,7 @@ public class AnnotatedVideoWriter implements FrameListener, AutoCloseable {
             Graphics2D g = canvas.createGraphics();
             try {
                 g.drawImage(image, 0, 0, null);
-                draw(g, frame, canvas.getHeight());
+                draw(g, frame, canvas.getHeight(), lineCounter);
             } finally {
                 g.dispose();
             }
@@ -93,7 +107,7 @@ public class AnnotatedVideoWriter implements FrameListener, AutoCloseable {
         recorder.start();
     }
 
-    private static void draw(Graphics2D g, FrameTracks frame, int frameHeight) {
+    private static void draw(Graphics2D g, FrameTracks frame, int frameHeight, LineCounter counter) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int fontSize = Math.max(12, frameHeight / 36);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, fontSize));
@@ -115,6 +129,24 @@ public class AnnotatedVideoWriter implements FrameListener, AutoCloseable {
             g.setColor(isLight(color) ? Color.BLACK : Color.WHITE);
             g.drawString(label, box.x() + 3, labelY + metrics.getAscent());
         }
+
+        if (counter != null) {
+            drawLine(g, counter, metrics, fontSize);
+        }
+    }
+
+    /** The counting line in yellow, and the running totals in the top-left corner. */
+    private static void drawLine(Graphics2D g, LineCounter counter, FontMetrics metrics, int fontSize) {
+        Line line = counter.line();
+        g.setColor(LINE_COLOR);
+        g.setStroke(new BasicStroke(Math.max(2f, fontSize / 6f)));
+        g.drawLine(line.x1(), line.y1(), line.x2(), line.y2());
+
+        String totals = "left to right: " + counter.leftToRight() + "   right to left: " + counter.rightToLeft();
+        g.setColor(new Color(0, 0, 0, 170));
+        g.fillRect(0, 0, metrics.stringWidth(totals) + 10, metrics.getHeight() + 4);
+        g.setColor(LINE_COLOR);
+        g.drawString(totals, 5, metrics.getAscent() + 2);
     }
 
     /**

@@ -24,6 +24,13 @@ public final class CocoClasses {
     private static final Map<Integer, String> NAMES = new LinkedHashMap<>();
 
     /**
+     * The vehicle classes the cars mode looks for: bicycle, car, motorcycle, bus and truck (category ids 2,
+     * 3, 4, 6 and 8). Trains, boats and aircraft are not included.
+     */
+    public static final java.util.Set<Integer> VEHICLES = java.util.Collections.unmodifiableSet(
+            new java.util.LinkedHashSet<>(java.util.List.of(2, 3, 4, 6, 8)));
+
+    /**
      * The animal classes the animals mode looks for: bird, cat, dog, horse, sheep, cow, elephant, bear,
      * zebra and giraffe (category ids 16 to 25). COCO has no insects, fish or reptiles, so those are
      * not found by this mode.

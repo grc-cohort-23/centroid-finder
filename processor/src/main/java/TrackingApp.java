@@ -13,7 +13,8 @@ import java.util.function.Function;
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
  *       [--annotated out.annotated.mp4]
  *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing,
- *   objects takes optional --classes person,car and --confidence 0.4, animals takes only --confidence;
+ *   objects takes optional --classes person,car and --confidence 0.4, animals takes only --confidence,
+ *   cars takes --confidence and an optional --line x1,y1,x2,y2 that counts what crosses it;
  *   --annotated also writes a video of the sampled frames with a box and id on every track, see
  *   {@link AnnotatedVideoWriter}, and names it in the summary)
  *
@@ -126,9 +127,21 @@ public class TrackingApp {
         AnnotatedVideoWriter annotated = arguments.annotatedVideoPath() == null
                 ? null
                 : new AnnotatedVideoWriter(arguments.annotatedVideoPath(), arguments.fps());
+        // The cars mode can count what crosses a line; the counter sees each frame before the video does,
+        // so the totals drawn on a frame include that frame.
+        LineCounter counter = arguments.line() == null ? null : new LineCounter(arguments.line());
+        if (annotated != null) {
+            annotated.showLine(counter);
+        }
+        FrameListener listener = annotated == null ? counter
+                : counter == null ? annotated
+                : (image, frame) -> {
+                    counter.onFrame(image, frame);
+                    annotated.onFrame(image, frame);
+                };
         TrackingResult result;
         try (grabber; annotated) {
-            result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames(annotated);
+            result = new SamplingVideoGroupFinder(grabber, detector, tracker, 1.0 / arguments.fps()).trackFrames(listener);
         } catch (OutputWriteException e) {
             closeDetector(detector);
             System.err.println("Error writing output: " + e.getMessage()
@@ -156,7 +169,8 @@ public class TrackingApp {
         try {
             new TracksCsvWriter(arguments.tracksCsvPath()).write(result);
             String annotatedName = annotated != null && annotated.hasOutput() ? annotated.fileName() : null;
-            new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result, annotatedName);
+            new SummaryJsonWriter(arguments.summaryJsonPath()).write(arguments.mode(), paramsJson, arguments.fps(), result,
+                    annotatedName, counter == null ? null : counter.result());
         } catch (FileNotFoundException e) {
             System.err.println("Error writing output: " + e.getMessage());
             return VideoSummaryApp.EXIT_CSV_WRITE_FAILED;
@@ -216,9 +230,11 @@ public class TrackingApp {
             String classes = classIds == null ? "null"
                     : classIds.stream().map(id -> "\"" + CocoClasses.nameOf(id) + "\"")
                             .collect(java.util.stream.Collectors.joining(", ", "[", "]"));
+            String line = !ArgumentParser.MODE_CARS.equals(arguments.mode()) ? ""
+                    : ", \"line\": " + (arguments.line() == null ? "null" : "\"" + arguments.line().asText() + "\"");
             return new Setup(new OnnxObjectDetector(OnnxObjectDetector.defaultModelPath(), classIds,
                     (float) arguments.confidence()),
-                    "{ \"classes\": " + classes + ", \"confidence\": " + arguments.confidence() + " }");
+                    "{ \"classes\": " + classes + ", \"confidence\": " + arguments.confidence() + line + " }");
         }
         if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
             Box box = arguments.box();

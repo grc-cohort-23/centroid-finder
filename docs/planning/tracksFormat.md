@@ -61,6 +61,7 @@ Coordinates are in the pixels of the **decoded video frame** (after rotation is 
 - `tracks[].frames` is the number of CSV rows for that track; `first_seen` and `last_seen` are seconds. `counts` has one entry per label with the number of distinct tracks (a car seen for 5 s counts once).
 - `backend` is where the detector ran (`cpu`, `cuda`, `opencl`, `webgpu`), so speeds can be compared in the demo.
 - `annotated_video` is a result file name or `null`.
+- `crossings` is present only when the cars mode was given a counting line (`--line x1,y1,x2,y2`); without a line the key is left out, so version 1 readers are unaffected. It has `line` (the line as given), `left_to_right` and `right_to_left` (how many times a track's center crossed the line in each direction) and `by_label` (the same two numbers per label). Directions are relative to the line: looking from its first point towards its second on the screen, `left_to_right` means moving from the line's left-hand side to its right-hand side. A line drawn from the bottom of the frame to the top (`60,119,60,0`) has the screen's left half on its left, so something moving rightwards counts as `left_to_right`. A crossing counts only when the move passes through the line between its end points, and a track that wobbles over the line counts every crossing.
 - Fields can be added in later versions without a version bump if old readers can ignore them; renaming or removing one needs a new `version`.
 
 ## Errors and exit codes

@@ -53,8 +53,24 @@ public class SummaryJsonWriter {
      */
     public void write(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo)
             throws FileNotFoundException {
+        write(mode, paramsJson, fps, result, annotatedVideo, null);
+    }
+
+    /**
+     * Writes the summary to the output file, with the line crossings the cars mode counted.
+     *
+     * @param mode the tracking mode id
+     * @param paramsJson the mode's parameters as the text of a JSON object
+     * @param fps the sampling rate the run used
+     * @param result what the tracking run found
+     * @param annotatedVideo the file name of the annotated video, or null when none was written
+     * @param crossings the crossings counted for a counting line, or null when there was no line
+     * @throws FileNotFoundException if the output path cannot be opened for writing
+     */
+    public void write(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo,
+            LineCounter.Crossings crossings) throws FileNotFoundException {
         try (PrintWriter writer = new PrintWriter(outputPath)) {
-            writer.print(toJson(mode, paramsJson, fps, result, annotatedVideo));
+            writer.print(toJson(mode, paramsJson, fps, result, annotatedVideo, crossings));
         }
     }
 
@@ -99,6 +115,24 @@ public class SummaryJsonWriter {
      * @return the JSON document, ending with a newline
      */
     static String toJson(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo) {
+        return toJson(mode, paramsJson, fps, result, annotatedVideo, null);
+    }
+
+    /**
+     * Builds the summary JSON text, with a {@code crossings} object when a counting line was used. The key is
+     * left out entirely otherwise, so a reader of format version 1 that does not know it is not affected:
+     * {@code "crossings": { "line": "x1,y1,x2,y2", "left_to_right": N, "right_to_left": M, "by_label": { ... } }}.
+     *
+     * @param mode the tracking mode id
+     * @param paramsJson the mode's parameters as the text of a JSON object
+     * @param fps the sampling rate the run used
+     * @param result what the tracking run found
+     * @param annotatedVideo the file name of the annotated video, or null when none was written
+     * @param crossings the crossings counted for a counting line, or null when there was no line
+     * @return the JSON document, ending with a newline
+     */
+    static String toJson(String mode, String paramsJson, double fps, TrackingResult result, String annotatedVideo,
+            LineCounter.Crossings crossings) {
         Map<Integer, TrackStats> tracks = new TreeMap<>();
         for (FrameTracks frame : result.frames()) {
             for (Track track : frame.tracks()) {
@@ -146,6 +180,21 @@ public class SummaryJsonWriter {
             countSeparator = ", ";
         }
         json.append(orderedCounts.isEmpty() ? "},\n" : " },\n");
+
+        if (crossings != null) {
+            json.append("  \"crossings\": { \"line\": ").append(quote(crossings.line().asText()))
+                    .append(", \"left_to_right\": ").append(crossings.leftToRight())
+                    .append(", \"right_to_left\": ").append(crossings.rightToLeft())
+                    .append(", \"by_label\": {");
+            String labelSeparator = " ";
+            for (Map.Entry<String, int[]> entry : crossings.byLabel().entrySet()) {
+                json.append(labelSeparator).append(quote(entry.getKey()))
+                        .append(": { \"left_to_right\": ").append(entry.getValue()[0])
+                        .append(", \"right_to_left\": ").append(entry.getValue()[1]).append(" }");
+                labelSeparator = ", ";
+            }
+            json.append(crossings.byLabel().isEmpty() ? "} },\n" : " } },\n");
+        }
 
         json.append("  \"backend\": \"cpu\",\n");
         json.append("  \"annotated_video\": ").append(annotatedVideo == null ? "null" : quote(annotatedVideo)).append("\n");
