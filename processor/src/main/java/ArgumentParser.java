@@ -66,7 +66,7 @@ public final class ArgumentParser {
     /**
      * The named flags of {@link TrackingApp}, already checked.
      *
-     * @param mode the tracking mode id ("color", "click", "motion" or "faces")
+     * @param mode the tracking mode id ("color", "click", "motion", "faces" or "objects")
      * @param inputVideoPath the path of the video to read (not checked to exist here)
      * @param tracksCsvPath the path of the tracks CSV to write
      * @param summaryJsonPath the path of the summary JSON to write
@@ -76,10 +76,22 @@ public final class ArgumentParser {
      * @param box the click mode's initial bounding box (null when the mode has none)
      * @param annotatedVideoPath where to write the annotated video (boxes and ids drawn on the
      *        sampled frames), or null when --annotated was not given
+     * @param classIds the objects mode's COCO category ids to keep, or null for every class (null in
+     *        every other mode)
+     * @param confidence the objects mode's lowest probability to keep, 0 to 1 (the default in every
+     *        other mode, where it is not used)
      */
     public record TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
             String summaryJsonPath, int targetColor, int threshold, double fps, Box box,
-            String annotatedVideoPath) {
+            String annotatedVideoPath, java.util.Set<Integer> classIds, double confidence) {
+
+        /** The arguments of a run with no objects settings (every mode except objects). */
+        public TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
+                String summaryJsonPath, int targetColor, int threshold, double fps, Box box,
+                String annotatedVideoPath) {
+            this(mode, inputVideoPath, tracksCsvPath, summaryJsonPath, targetColor, threshold, fps, box,
+                    annotatedVideoPath, null, DEFAULT_OBJECT_CONFIDENCE);
+        }
 
         /** The arguments of a run that does not write an annotated video. */
         public TrackingArguments(String mode, String inputVideoPath, String tracksCsvPath,
@@ -91,8 +103,9 @@ public final class ArgumentParser {
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color|click|motion|faces] "
-            + "[--color RRGGBB --threshold N | --box x,y,w,h] [--fps N] [--annotated <video.mp4>]";
+            + "--summary <summary.json> [--mode color|click|motion|faces|objects] "
+            + "[--color RRGGBB --threshold N | --box x,y,w,h | --classes person,car --confidence 0.4] "
+            + "[--fps N] [--annotated <video.mp4>]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
     static final double DEFAULT_FPS = 10.0;
@@ -108,6 +121,15 @@ public final class ArgumentParser {
 
     /** Faces mode: finds faces with the YuNet model; needs no settings (only detection, never identity). */
     static final String MODE_FACES = "faces";
+
+    /** Objects mode: finds everyday objects (the 80 COCO classes) with RF-DETR, optionally only some classes. */
+    static final String MODE_OBJECTS = "objects";
+
+    /** The objects mode's lowest probability when --confidence is not given. */
+    static final double DEFAULT_OBJECT_CONFIDENCE = 0.4;
+
+    /** The message for a --confidence value outside 0 to 1. */
+    static final String BAD_CONFIDENCE_MESSAGE = "--confidence must be a number greater than 0 and at most 1.";
 
     /** The usage line printed when the wrong number of arguments is given. */
     static final String VIDEO_USAGE =
@@ -174,7 +196,7 @@ public final class ArgumentParser {
         java.util.Map<String, String> flags = new java.util.HashMap<>();
         for (int i = 0; i < args.length; i += 2) {
             String flag = args[i];
-            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box", "--annotated").contains(flag)) {
+            if (!java.util.Set.of("--mode", "--input", "--output", "--summary", "--color", "--threshold", "--fps", "--box", "--annotated", "--classes", "--confidence").contains(flag)) {
                 throw new ArgumentException(Problem.BAD_USAGE, "Unknown argument: " + flag + "\n" + TRACKING_USAGE);
             }
             if (i + 1 >= args.length) {
@@ -192,8 +214,16 @@ public final class ArgumentParser {
         }
 
         String mode = flags.getOrDefault("--mode", MODE_COLOR);
-        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION) && !mode.equals(MODE_FACES)) {
+        if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION) && !mode.equals(MODE_FACES)
+                && !mode.equals(MODE_OBJECTS)) {
             throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
+        }
+        if (!mode.equals(MODE_OBJECTS)) {
+            for (String other : new String[] {"--classes", "--confidence"}) {
+                if (flags.containsKey(other)) {
+                    throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use " + other + "\n" + TRACKING_USAGE);
+                }
+            }
         }
 
         double fps = DEFAULT_FPS;
@@ -206,6 +236,28 @@ public final class ArgumentParser {
             if (!(fps > 0) || Double.isInfinite(fps)) {
                 throw new ArgumentException(Problem.BAD_FPS, BAD_FPS_MESSAGE);
             }
+        }
+
+        if (mode.equals(MODE_OBJECTS)) {
+            for (String other : new String[] {"--color", "--threshold", "--box"}) {
+                if (flags.containsKey(other)) {
+                    throw new ArgumentException(Problem.BAD_USAGE, "The objects mode does not use " + other + "\n" + TRACKING_USAGE);
+                }
+            }
+            java.util.Set<Integer> classIds = flags.containsKey("--classes") ? parseClasses(flags.get("--classes")) : null;
+            double confidence = DEFAULT_OBJECT_CONFIDENCE;
+            if (flags.containsKey("--confidence")) {
+                try {
+                    confidence = Double.parseDouble(flags.get("--confidence"));
+                } catch (NumberFormatException e) {
+                    throw new ArgumentException(Problem.BAD_USAGE, BAD_CONFIDENCE_MESSAGE);
+                }
+                if (!(confidence > 0) || confidence > 1) {
+                    throw new ArgumentException(Problem.BAD_USAGE, BAD_CONFIDENCE_MESSAGE);
+                }
+            }
+            return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
+                    flags.get("--summary"), 0, 0, fps, null, flags.get("--annotated"), classIds, confidence);
         }
 
         if (mode.equals(MODE_MOTION) || mode.equals(MODE_FACES)) {
@@ -254,6 +306,34 @@ public final class ArgumentParser {
 
         return new TrackingArguments(mode, flags.get("--input"), flags.get("--output"),
                 flags.get("--summary"), targetColor, threshold, fps, null, flags.get("--annotated"));
+    }
+
+    /**
+     * Turns a comma separated list of class names into COCO category ids, for example
+     * {@code person,traffic light}.
+     *
+     * @param list the value of --classes
+     * @return the ids, in the order given, without repeats
+     * @throws ArgumentException with {@link Problem#BAD_USAGE} for an empty list or a name that is not
+     *         one of the 80 COCO classes
+     */
+    static java.util.Set<Integer> parseClasses(String list) throws ArgumentException {
+        java.util.Set<Integer> ids = new java.util.LinkedHashSet<>();
+        for (String name : list.split(",")) {
+            if (name.isBlank()) {
+                continue;
+            }
+            int id = CocoClasses.idOf(name);
+            if (id < 0) {
+                throw new ArgumentException(Problem.BAD_USAGE, "Unknown class: " + name.trim()
+                        + " (use COCO class names such as person, car, cat, traffic light)\n" + TRACKING_USAGE);
+            }
+            ids.add(id);
+        }
+        if (ids.isEmpty()) {
+            throw new ArgumentException(Problem.BAD_USAGE, "--classes needs at least one class name\n" + TRACKING_USAGE);
+        }
+        return ids;
     }
 
     /** The message for an --fps value that is not a number greater than zero. */

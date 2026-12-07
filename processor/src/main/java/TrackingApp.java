@@ -12,7 +12,8 @@ import java.util.function.Function;
  *   java -cp videoprocessor.jar TrackingApp --input in.mp4 --output out.tracks.csv
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
  *       [--annotated out.annotated.mp4]
- *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing;
+ *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing,
+ *   objects takes optional --classes person,car and --confidence 0.4;
  *   --annotated also writes a video of the sampled frames with a box and id on every track, see
  *   {@link AnnotatedVideoWriter}, and names it in the summary)
  *
@@ -102,11 +103,14 @@ public class TrackingApp {
         }
         // A tracker remembers earlier frames, so each run gets a new one. Motion can find several
         // moving things, so it needs ids per object; the other modes follow a single target.
+        // Objects mode uses ByteTrack: its second pass keeps a track alive through low-score frames.
         boolean manyObjects = ArgumentParser.MODE_MOTION.equals(arguments.mode())
                 || ArgumentParser.MODE_FACES.equals(arguments.mode());
-        Tracker tracker = manyObjects
-                ? new IouTracker()
-                : new SingleTargetTracker();
+        Tracker tracker = ArgumentParser.MODE_OBJECTS.equals(arguments.mode())
+                ? new ByteTrackTracker()
+                : manyObjects
+                        ? new IouTracker()
+                        : new SingleTargetTracker();
 
         FfmpegVideoFrameGrabber grabber;
         try {
@@ -206,6 +210,15 @@ public class TrackingApp {
         }
         if (ArgumentParser.MODE_FACES.equals(arguments.mode())) {
             return new Setup(new YuNetFaceDetector(faceModelPath), "{}");
+        }
+        if (ArgumentParser.MODE_OBJECTS.equals(arguments.mode())) {
+            java.util.Set<Integer> classIds = arguments.classIds();
+            String classes = classIds == null ? "null"
+                    : classIds.stream().map(id -> "\"" + CocoClasses.nameOf(id) + "\"")
+                            .collect(java.util.stream.Collectors.joining(", ", "[", "]"));
+            return new Setup(new OnnxObjectDetector(OnnxObjectDetector.defaultModelPath(), classIds,
+                    (float) arguments.confidence()),
+                    "{ \"classes\": " + classes + ", \"confidence\": " + arguments.confidence() + " }");
         }
         if (ArgumentParser.MODE_CLICK.equals(arguments.mode())) {
             Box box = arguments.box();

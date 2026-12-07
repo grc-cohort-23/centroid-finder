@@ -7,6 +7,10 @@
 # Models:
 #   face_detection_yunet_2023mar.onnx  the YuNet face detector (MIT license), used by --mode faces.
 #   Source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+#   rfdetr-nano.onnx  the RF-DETR Nano object detector (Apache 2.0, by Roboflow), used by --mode objects.
+#   About 113 MB. It is Roboflow's COCO weights exported to ONNX with the rfdetr package; how it was made,
+#   its input and output layout and the license text are in the release it is downloaded from:
+#   https://github.com/sabinMas/centroid-finder-final/releases/tag/models-rfdetr-nano-1
 
 set -euo pipefail
 
@@ -36,3 +40,7 @@ fetch() {
 fetch face_detection_yunet_2023mar.onnx \
   https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx \
   8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+
+fetch rfdetr-nano.onnx \
+  https://github.com/sabinMas/centroid-finder-final/releases/download/models-rfdetr-nano-1/rfdetr-nano.onnx \
+  f766cf999676913407889c57f3d506c176b6c3a975d0b2fdab240dd1ae0e64be
