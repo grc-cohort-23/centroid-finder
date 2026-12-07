@@ -1,66 +1,51 @@
-# centroid-finder
+# Centroid Finder
+This app lets you find the largest centroid using a combination of color and threshold fields.
 
-## *DO THIS FIRST* Wave 0: AI Rules 
-AI is *NOT ALLOWED* for generating implementations of the classes.
-AI is allowed for helping you make test cases.
+[gif]
 
-Don't have it just create the tests mindlessly for you though! Make sure you're actively involved in making the tests.
+# * How to setup *
+This program uses two programs seperate programs that utilize a backend and frontend with a framework called ffmpeg.
 
-DO NOT MIX HUMAN AND AI COMMITS.
-EVERY COMMIT THAT USES AI MUST START WITH THE COMMIT MESSAGE "AI Used" AND IT MUST ONLY CREATE/ALTER TEST FILES
+## FFmpeg download and setup (Mac and Linux)
+- Visit the following website `https://ffmpeg.org/download.html`
+- On the FFmpeg site, download the latest stable build for Mac or Linux
+- Export zip to your preferred path
 
-For this wave, please have each partner make a commit below with their username acknowledging that they understand the rules, according to the following format:
+## FFmpeg download and setup (Windows)
+- Visit the following website `https://ffmpeg.org/download.html`
+- On the FFmpeg site, select gyan.dev
+- Download the `ffmpeg-git-essentials.7z` version 
+- Export zip to your preferred path
 
-"I, YOUR_GITHUB_USERNAME, understand that AI is ONLY to be used for tests, and that every commit that I use AI for must start with 'AI Used'"
+## Backend setup (centroid-finder)
+- In the root directory, create a `.env` file
+- In the .env file, add:
+  - `FFMPEG_PATH=ffmpeg.exe`
+  - `JAVA_PATH=java`
+- For `FFMPEG_PATH`, make sure to set the path after = to your specific ffmpeg.exe path
+- In a new terminal, run `cd core/server`
+- Then, run `npm i` to initialize the project
 
-## Wave 1: Understand
-Read through ImageSummaryApp in detail with your partner. Understand what each part does. This will involve looking through and reading ALL of the other classes records and interfaces. This will take a long time, but it is worth it! Do not skimp on this part, you will regret it! Also look at the sampleInput and sampleOutput folders to understand what comes in and what goes out.
+## Frontend setup (centroidFinderFrontend)
+- Here's the link to the frontend repo to download
+  https://github.com/BushyMustache/centroidFinderFrontend
+- In a new terminal, run `npm i` to initialize the project
 
-As you read through the files, take notes in notes.md to help you and your partner understand. Make frequent commits to your notes.
+## How to run the program after setup
+- In the frontend, run `npm run dev` in a new terminal
+- In the backend, run `cd core/server`, then `npm run dev` in a new terminal
+- In your preferred browser, copy and paste the following link `http://localhost:5173/`
+- To add your own videos, navigate to the backend in centroid-finder/core/processor/sampleInput
+- Drag your videos into that folder and they should show up in the opened webapp
+- Once the video is added to sampleInput, you can select the video in the webapp
 
-## Wave 2: Implement DfsBinaryGroupFinder
-This class takes in a binary image array and finds the connected groups. It will look very similar in many ways to the explorer problem you did for DFS! You'll need to understand the Group record to do this well.
-
-Consider STARTING with the unit tests. Remember, you can use AI to help with the unit tests but NOT the implementation. Any AI commit must start with the message "AI Used"
-
-MAKE SURE YOU MAKE THOROUGH UNIT TESTS.
-
-## Wave 3: Implement EuclideanColorDistance
-Implement EuclideanColorDistance. You may consider adding a helper method for converting a hex int into R, G, and B components.
-
-Again, consider starting with unit tests. You may consider using WolframAlpha to help you get correct expected values.
-
-MAKE SURE YOU MAKE THOROUGH UNIT TESTS.
-
-## Wave 4: Implement DistanceImageBinarizer
-To do this you will need to research `java.awt.image.BufferedImage`. In particular, make sure to understand `getRGB` and `setRGB`. When creating a new image, you can use the below to start the instance:
-
-```
-new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-```
-
-Note that a lot of this class will be calling methods in BinaryGroupFinder and ColorDistanceFinder!
-
-MAKE SURE YOU MAKE THOROUGH UNIT TESTS. Consider asking the AI to teach you about mocks and fakes in unit testing and how they may be helpful here.
-
-HINT: `getRGB` returns a 32-bit AARRGGBB color (includes alpha channel). However, ColorDistanceFinder expects the colors to come in RRGGBB format (no alpha channel (most significant 8 bits set to 0)). What can you do to make this conversion happen?
-
-## Wave 5: Implement BinarizingImageGroupFinder
-This implementation will be relatively short! It will mostly be calling methods in ImageBinarizer and BinaryGroupFinder.
-
-MAKE SURE YOU MAKE THOROUGH UNIT TESTS. Consider asking the AI to teach you about mocks and fakes in unit testing and how they may be helpful here. I recommend NOT using any external library other than JUnit. If the AI wants to use another external library, consider asking it not to and to make stubs instead.
-
-## Wave 6: Validation
-To validate your code is working, make sure you're in the centroid-finder directory and run the below command:
-
-```
-javac -cp lib/junit-platform-console-standalone-6.0.3.jar src/*.java && java -cp src ImageSummaryApp sampleInput/squares.jpg FFA200 164
-```
-
-This will compile your files and run the main method in ImageSummaryApp against the sample image with a target color of orange and a threshold of 164. It should binarized.png and groups.csv which should match the corresponding files in the sampleOutput directory.
-
-Once you have confirmed it is working, clean up your code, make sure it's committed and pushed, and make a PR to submit. Great job!
-
-## Optional Wave 7: Enhancements?
-If you want to, you can make a new branch to start experimenting. See if you can come up with a better color distance method (hint: look up perceptual color spaces). See if you can make your code more efficient or mor suited to spotting salamanders! Experiment with other test files. PLEASE MAKE SURE THIS IS IN A SEPARATE BRANCH FROM YOUR SUBMISSION.
-
+# * Navigating the webapp *
+- Select `Click to preview video` to select a specific video
+- Once selected, you will see the orginal video, and the binarized image
+- Use the color picker to select the object you want to track
+- If the object is not on screen, you can move the Time slider until it appears in the thumbnail
+- Once you select your object with the color picker, move the threshold slider until the object is the main subject highlighted in white
+- A red dot will be on the white subject to represent the largest centroid
+- Once you have set the color and threshold, select `Process Video`
+- Processing a video will allow you to download the csv file
+- The csv file is stored in the backend by default, centroid-finder/core/processor/sampleOutput/jobs/JOB_ID
