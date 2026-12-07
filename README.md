@@ -23,7 +23,7 @@ Frames are processed on several threads at once, but the rows are still written 
 
 ### Speed and direction
 
-The app calculates speed by comparing the object's position in the current frame to its position in the previous frame. It measures how far the object moved and divides that by the time between the frames. This gives us its speed in pixels per second. Direction tells us which way the object is moving based on the angle of its movement.
+The app calculates speed by comparing the object's position in the current frame to its position in the previous frame. It measures how far the object moved and divides that by the time between the frames. This gives us its speed in pixels per second. Direction tells us which way the object is moving based on the angle of its movement. It's in degrees, where 0 is right and 90 is up. A `-1` means there's no value, like on the first frame or right after the object wasn't found. If the object didn't move, its speed is 0 and its direction is `-1`.
 
 ### Tracking two objects
 
@@ -144,6 +144,7 @@ java -cp target/videoprocessor.jar io.github.nadia5129.centroidfinder.MultiObjec
 `scripts/make-test-videos.sh` makes three 10-second videos in `sampleInput/`, each with two colored circles that never overlap. It needs ffmpeg. Videos aren't committed, so run it once after cloning:
 
 ```
+cd processor
 bash scripts/make-test-videos.sh
 ```
 
