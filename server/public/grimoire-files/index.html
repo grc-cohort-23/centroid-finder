@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grimoire Trial</title>
+    <link rel="stylesheet" href="./grimoire.css" />
+  </head>
+  <body>
+    <h1>Grimoire Trial</h1>
+    <p>
+      Start the camera, then raise one or both hands. You can also choose a
+      recorded video.
+    </p>
+
+    <button id="cameraButton" type="button">Start camera</button>
+    <button id="newPlayer" type="button">Next player</button>
+
+    <details class="game-help">
+      <summary>
+        <span class="hint-star" aria-hidden="true">★</span>
+        <span>Hint</span>
+      </summary>
+
+      <div class="game-help-panel">
+        <h2>How to Play</h2>
+        <ol>
+          <li>Click <strong>Start camera</strong>.</li>
+          <li>Hold one palm open until your grimoire appears.</li>
+          <li>
+            Keep that hand steady and tilt your other hand sideways to turn a
+            page.
+          </li>
+          <li>
+            Make a fist with the hand that summoned the grimoire to close it.
+          </li>
+          <li>Open that palm again to reopen your grimoire.</li>
+        </ol>
+        <p>Click <strong>Next player</strong> to start a new round.</p>
+      </div>
+    </details>
+
+    <input id="videoInput" type="file" accept="video/*" />
+    <p id="trialResult" role="status"></p>
+    <br /><br />
+
+    <div class="camera-stage">
+      <video id="video" controls playsinline></video>
+      <canvas id="handOverlay"></canvas>
+    </div>
+
+    <script type="module" src="./grimoire.js"></script>
+  </body>
+</html>

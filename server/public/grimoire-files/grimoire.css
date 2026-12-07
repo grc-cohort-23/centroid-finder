@@ -1,0 +1,711 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 18px;
+  --text: #faf2ff;
+  --muted: #d4c6e4;
+  --gold: #f6d692;
+  --line: #9e7ec65c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: #0e0918;
+}
+
+body {
+  position: relative;
+  isolation: isolate;
+  width: min(calc(100% - 2rem), 1040px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vw, 5.5rem) 0 3rem;
+  color: var(--text);
+  text-align: center;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(2px 2px at 11% 24%, #ffe1a0 98%, transparent),
+    radial-gradient(2px 2px at 18% 61%, #caa7ff 98%, transparent),
+    radial-gradient(2px 2px at 29% 13%, #e0c1ff 98%, transparent),
+    radial-gradient(2px 2px at 73% 17%, #ffe1a0 98%, transparent),
+    radial-gradient(2px 2px at 89% 33%, #caa7ff 98%, transparent),
+    radial-gradient(2px 2px at 83% 76%, #ffe1a0 98%, transparent),
+    radial-gradient(ellipse at 50% -10%, #472769 0%, transparent 58%),
+    radial-gradient(ellipse at 88% 82%, #261548 0%, transparent 52%),
+    linear-gradient(155deg, #171023, #0c0914 72%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  top: 7vh;
+  right: -110px;
+  width: clamp(280px, 44vw, 640px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.48;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 40px,
+    #c29ae935 41px 42px,
+    transparent 43px 58px
+  );
+  mask-image: linear-gradient(145deg, #000 15%, transparent 77%);
+}
+
+h1 {
+  margin: 0;
+  color: #fff0ce;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.65rem, 8vw, 5.75rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  text-shadow: 0 4px 40px #be8cff63;
+}
+
+h1::after {
+  content: "";
+  display: block;
+  width: min(12rem, 60%);
+  height: 1px;
+  margin: 1.15rem auto;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+body > p:first-of-type {
+  max-width: 38rem;
+  margin: 0 auto 1.35rem;
+  color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.55;
+}
+
+button,
+input[type="file"] {
+  margin: 0.2rem;
+  font: inherit;
+}
+
+button,
+input[type="file"]::file-selector-button {
+  min-height: 2.65rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #241835;
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#cameraButton {
+  border-color: #ffe4ac;
+  background: linear-gradient(135deg, #ffe6af, #d7a65d);
+  color: #251629;
+  box-shadow: 0 5px 22px #f4bf6040;
+}
+
+button:hover:not(:disabled),
+input[type="file"]::file-selector-button:hover {
+  filter: brightness(1.18);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+button:focus-visible,
+input[type="file"]:focus-visible,
+.game-help summary:focus-visible {
+  outline: 2px solid #e1aeff;
+  outline-offset: 4px;
+}
+
+input[type="file"] {
+  max-width: min(100%, 18rem);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.55rem;
+}
+
+#trialResult {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.95rem auto 1.2rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #1d142be6;
+  color: #f3dcff;
+  font-size: clamp(1rem, 2vw, 1.18rem);
+  line-height: 1.45;
+}
+
+#trialResult:empty,
+body > br,
+.grimoire-skill-panel[hidden] {
+  display: none;
+}
+
+/* Camera and hand overlay */
+.camera-stage,
+.grimoire-camera-stage {
+  position: relative;
+  width: min(100%, 1060px);
+  min-width: 0;
+  margin: 1.25rem auto 0;
+  overflow: hidden;
+  border: 1px solid #dcb884ab;
+  border-radius: 1.15rem;
+  background: #100b18;
+  box-shadow:
+    0 0 0 6px #c594ff16,
+    0 0 44px #9b55e64a,
+    0 22px 70px #0009;
+}
+
+.camera-stage video,
+.grimoire-camera-stage video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+
+#handOverlay {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Skill card */
+.grimoire-skill-panel {
+  position: relative;
+  min-width: 0;
+  align-self: start;
+  margin: 1.25rem 0 0;
+  padding: clamp(18px, 2.5vw, 26px);
+  border: 2px solid #c9eaff;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 15%, #182f66, #07132f 78%);
+  color: #edf5ff;
+  box-shadow:
+    inset 0 0 18px #5ea8ff55,
+    0 0 8px #b4ddff,
+    0 0 25px #477eff66;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.grimoire-skill-panel::before,
+.grimoire-skill-panel::after {
+  content: "❧";
+  position: absolute;
+  color: #c9eaff;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.grimoire-skill-panel::before {
+  top: 6px;
+  left: 7px;
+  transform: rotate(-45deg);
+}
+
+.grimoire-skill-panel::after {
+  right: 7px;
+  bottom: 6px;
+  transform: rotate(135deg);
+}
+
+.grimoire-skill-panel small {
+  position: relative;
+  display: block;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #9dc7ff88;
+  color: #d0e8ff;
+  font: 700 14px ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.grimoire-skill-panel small::after {
+  content: "✦";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  padding: 0 7px;
+  transform: translate(-50%, 50%);
+  background: #142653;
+  color: #fff1cc;
+  text-shadow: 0 0 9px #c1dfff;
+}
+
+.grimoire-skill-panel h2 {
+  margin: 22px 0 12px;
+  color: #fff5dc;
+  font: 700 clamp(32px, 4vw, 50px) / 1.05 Georgia, serif;
+  text-shadow: 0 0 13px #b7dbff88;
+}
+
+.grimoire-skill-panel p,
+.grimoire-skill-panel label {
+  color: #edf5ff;
+  font: italic 400 20px / 1.45 Georgia, serif;
+}
+
+.grimoire-skill-panel p {
+  margin: 0 0 16px;
+}
+
+.grimoire-skill-panel label {
+  display: block;
+  margin-top: 12px;
+}
+
+.grimoire-skill-panel progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 15px;
+  margin-top: 7px;
+  overflow: hidden;
+  border: 1px solid #8bb8f57a;
+  border-radius: 999px;
+  background: #0b1c42;
+}
+
+.grimoire-skill-panel progress::-webkit-progress-bar {
+  background: #0b1c42;
+}
+
+.grimoire-skill-panel progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5f9df4, #a8efff);
+}
+
+.grimoire-skill-panel progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5f9df4, #a8efff);
+}
+
+/* Hint button and instructions */
+.game-help {
+  position: relative;
+  display: inline-block;
+  margin: 0.2rem;
+  vertical-align: middle;
+}
+
+.game-help summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--gold);
+  border-radius: 0.75rem;
+  background: #241835;
+  color: var(--text);
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.game-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.hint-star {
+  color: #ffe087;
+  font-size: 1.45rem;
+  line-height: 1;
+  text-shadow: 0 0 10px #ffd36a88;
+}
+
+.game-help[open] summary {
+  background: var(--gold);
+  color: #241835;
+}
+
+.game-help[open] .hint-star {
+  color: #62400c;
+  text-shadow: none;
+}
+
+.game-help-panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 1rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--gold);
+  border-radius: 4px 18px;
+  background: #1d142b;
+  color: var(--text);
+  box-shadow: 0 12px 30px #0008;
+  text-align: left;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.game-help-panel h2 {
+  margin: 0 0 0.5rem;
+  color: #fff0ce;
+  font: 700 1.2rem Georgia, serif;
+}
+
+.game-help-panel ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.game-help-panel li + li {
+  margin-top: 0.35rem;
+}
+
+.game-help-panel p {
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  body:has(.grimoire-skill-panel:not([hidden])) {
+    width: min(calc(100% - 2rem), 1400px);
+  }
+
+  .grimoire-skill-layout:has(> .grimoire-skill-panel:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 27vw, 360px);
+    gap: 20px;
+    align-items: start;
+  }
+}
+
+@media (max-width: 600px) {
+  .game-help[open] {
+    display: block;
+    width: fit-content;
+    margin: 0.6rem auto;
+  }
+
+  .game-help-panel {
+    position: static;
+    margin-top: 0.6rem;
+    transform: none;
+  }
+}
+
+@media (max-width: 520px) {
+  body {
+    width: calc(100% - 1.5rem);
+  }
+
+  input[type="file"] {
+    display: block;
+    margin: 0.6rem auto 0;
+  }
+
+  .camera-stage,
+  .grimoire-camera-stage {
+    border-radius: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grimoire-skill-panel > * {
+    animation: skill-card-pop 260ms ease-out both;
+  }
+
+  .grimoire-skill-panel progress {
+    transform-origin: left;
+    animation: skill-meter-fill 420ms ease-out both;
+  }
+}
+
+@keyframes skill-card-pop {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes skill-meter-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Book themes */
+.grimoire-skill-panel[data-book] {
+  --accent: var(--book-accent, var(--skill-color, #d8c3ff));
+  --runes: radial-gradient(ellipse at top right, #ffffff19, transparent 65%);
+
+  border-color: var(--accent);
+  border-radius: var(--book-radius, 18px);
+  background:
+    var(--runes),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent) 24%, #100e20),
+      #090815 78%
+    );
+  box-shadow:
+    inset 0 0 22px color-mix(in srgb, var(--accent) 26%, transparent),
+    0 0 16px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.grimoire-skill-panel[data-book]::before,
+.grimoire-skill-panel[data-book]::after {
+  content: var(--book-mark, "✦");
+  color: var(--accent);
+  transform: none;
+}
+
+.grimoire-skill-panel[data-book] small {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.grimoire-skill-panel[data-book] small::after {
+  content: var(--book-mark, "✦");
+  background: #100e20;
+  color: var(--accent);
+  text-shadow: 0 0 8px var(--accent);
+}
+
+.grimoire-skill-panel[data-book] h2 {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.grimoire-skill-panel[data-book] progress {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: #100e20;
+}
+
+.grimoire-skill-panel[data-book] progress::-webkit-progress-bar {
+  background: #100e20;
+}
+
+.grimoire-skill-panel[data-book] progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--accent), #fff3dd);
+}
+
+.grimoire-skill-panel[data-book] progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--accent), #fff3dd);
+}
+
+.grimoire-skill-panel[data-book="astral-ember"] {
+  --book-accent: #ffab68;
+  --book-radius: 5px 26px;
+  --book-mark: "✷";
+  --runes: repeating-linear-gradient(135deg, #ffab6814 0 1px, transparent 1px 14px);
+}
+
+.grimoire-skill-panel[data-book="lunar-veil"] {
+  --book-accent: #d8c3ff;
+  --book-radius: 30px;
+  --book-mark: "☾";
+  --runes: radial-gradient(ellipse at top center, #b69dff40, transparent 65%);
+}
+
+.grimoire-skill-panel[data-book="verdant-crown"] {
+  --book-accent: #a6f0a1;
+  --book-radius: 30px 7px 30px 7px;
+  --book-mark: "❧";
+  --runes: radial-gradient(ellipse at bottom left, #6ad27f36, transparent 65%);
+}
+
+.grimoire-skill-panel[data-book="tempest-codex"] {
+  --book-accent: #9ee9ff;
+  --book-radius: 4px 20px 4px 12px;
+  --book-mark: "ϟ";
+  --runes: linear-gradient(112deg, transparent 38%, #9ee9ff26 39%, transparent 47%);
+}
+
+.grimoire-skill-panel[data-book="glacier-archive"] {
+  --book-accent: #bbf6ff;
+  --book-radius: 4px 4px 24px 24px;
+  --book-mark: "❄";
+  --runes: repeating-linear-gradient(65deg, #e2fcff17 0 1px, transparent 1px 18px);
+}
+
+.grimoire-skill-panel[data-book="obsidian-oath"] {
+  --book-accent: #ffa5dc;
+  --book-radius: 4px;
+  --book-mark: "◆";
+  --runes: linear-gradient(135deg, #db389a36, transparent 38%, #0009);
+}
+
+.grimoire-skill-panel[data-book="tidal-atlas"] {
+  --book-accent: #8ff6ed;
+  --book-radius: 22px 22px 42px 12px;
+  --book-mark: "≈";
+  --runes: radial-gradient(ellipse at bottom right, #27dacc40, transparent 62%);
+}
+
+.grimoire-skill-panel[data-book="dune-testament"] {
+  --book-accent: #ffe3a3;
+  --book-radius: 30px 30px 5px 5px;
+  --book-mark: "☀";
+  --runes: radial-gradient(circle at top right, #ffd17b44, transparent 50%);
+}
+
+.grimoire-skill-panel[data-book="aurora-scripture"] {
+  --book-accent: #c4b5ff;
+  --book-radius: 20px 6px 30px 14px;
+  --book-mark: "✧";
+  --runes: linear-gradient(115deg, #8d58ff32, transparent 45%, #5bf2c630);
+}
+
+.grimoire-skill-panel[data-book="ironbound-grimoire"] {
+  --book-accent: #cbd8ea;
+  --book-radius: 8px;
+  --book-mark: "⬡";
+  --runes: repeating-linear-gradient(0deg, #d3e2ef11 0 1px, transparent 1px 10px);
+}
+
+
+
+#gestureHint:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1rem auto 0;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #1d142b;
+  color: #fff0ce;
+  font-weight: 650;
+  text-align: left;
+}
+
+#gestureHint::before {
+  content: "";
+  flex: 0 0 64px;
+  height: 64px;
+  background: url("./grimoire-hand-gestures.png") left center / 200% 100% no-repeat;
+}
+
+#gestureHint[data-pose="fist"]::before {
+  background-position: right center;
+}
+
+.grimoire-rank-badge {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.85rem;
+  left: 0.85rem;
+  min-width: 3.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--rank-color);
+  border-radius: 12px 12px 12px 3px;
+  background: #100b18e8;
+  color: var(--rank-color);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rank-color) 50%, transparent);
+  text-align: center;
+  pointer-events: none;
+}
+
+.grimoire-rank-badge strong {
+  display: block;
+  font: 700 clamp(1.6rem, 4vw, 2.6rem) / 1 Georgia, serif;
+  text-shadow: 0 0 12px var(--rank-color);
+}
+
+.grimoire-rank-badge span {
+  display: block;
+  margin-top: 0.2rem;
+  font: 700 0.55rem / 1.2 ui-monospace, monospace;
+  letter-spacing: 0.16em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grimoire-rank-badge:not([hidden]) {
+    animation: rank-reveal 450ms ease-out both;
+  }
+}
+
+@keyframes rank-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.grimoire-camera-stage:has(> .grimoire-rank-badge:not([hidden])) {
+  overflow: visible;
+}
+
+.grimoire-rank-badge {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  translate: -45% -25%;
+  z-index: 3;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.grimoire-rank-badge strong {
+  font-size: clamp(3.5rem, 7vw, 6rem);
+  line-height: 0.9;
+  text-shadow:
+    0 2px 5px #100b18,
+    0 0 18px var(--rank-color);
+}
+
+.grimoire-rank-badge span {
+  margin-top: 0.35rem;
+  font-size: 0.6rem;
+  text-shadow: 0 1px 4px #100b18, 0 0 8px #100b18;
+}
+
+@media (max-width: 600px) {
+  .grimoire-rank-badge {
+    translate: -20% -25%;
+  }
+}
