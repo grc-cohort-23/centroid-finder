@@ -461,3 +461,57 @@ test('with mode=objects and no optional params, no --classes or --confidence fla
   assert.equal(args.includes('--classes'), false);
   assert.equal(args.includes('--confidence'), false);
 });
+
+// --- animals mode param tests ---
+
+test('with mode=animals and confidence, --confidence flag is passed to TrackingApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000019';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'animals',
+    confidence: '0.5',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'animals');
+  assert.ok(args.includes('--confidence'));
+  assert.equal(args[args.indexOf('--confidence') + 1], '0.5');
+  assert.equal(args.includes('--classes'), false);
+});
+
+test('with mode=animals and no confidence, no --confidence flag is added', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000020';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'animals',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'animals');
+  assert.equal(args.includes('--confidence'), false);
+  assert.equal(args.includes('--classes'), false);
+});

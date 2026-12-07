@@ -97,6 +97,24 @@ const MODES = [
       },
     ],
   },
+  {
+    id: 'animals',
+    name: 'Animals',
+    description: 'Detects and tracks the ten COCO animal classes using RF-DETR.',
+    speed: 'slow',
+    experimental: true,
+    license: 'Apache-2.0',
+    params: [
+      {
+        name: 'confidence',
+        type: 'float',
+        required: false,
+        min: 0,
+        max: 1,
+        description: 'Minimum detection confidence from 0 to 1 (default 0.4).',
+      },
+    ],
+  },
 ];
 
 export function getModes() {

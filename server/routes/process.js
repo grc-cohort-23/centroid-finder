@@ -9,7 +9,7 @@ import { isEnabled } from '../lib/features.js';
 import { getMode } from '../lib/modes.js';
 
 /** The modes that TrackingApp can run today; keep in step with the processor's --mode values. */
-const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces', 'objects']);
+const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces', 'objects', 'animals']);
 
 /**
  * Creates the process router wired to a specific job store.
@@ -80,6 +80,10 @@ export function createProcessRouter(store, {
       if (classes !== undefined && !isValidClasses(classes)) {
         return res.status(400).json({ error: 'Invalid classes: must be a comma-separated list of COCO class names (letters, digits, spaces and hyphens only).' });
       }
+      if (confidence !== undefined && !isValidConfidence(confidence)) {
+        return res.status(400).json({ error: 'Invalid confidence: must be a number greater than 0 and at most 1.' });
+      }
+    } else if (mode === 'animals') {
       if (confidence !== undefined && !isValidConfidence(confidence)) {
         return res.status(400).json({ error: 'Invalid confidence: must be a number greater than 0 and at most 1.' });
       }

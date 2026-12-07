@@ -62,6 +62,8 @@ export function runJob({
     } else if (mode === 'objects') {
       if (classes) args.push('--classes', classes);
       if (confidence) args.push('--confidence', confidence);
+    } else if (mode === 'animals') {
+      if (confidence) args.push('--confidence', confidence);
     }
     if (annotatedPath) {
       args.push('--annotated', annotatedPath);

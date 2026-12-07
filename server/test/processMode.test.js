@@ -160,6 +160,47 @@ test('mode=objects accepts a confidence of exactly 1', async () => {
   assert.equal(spawned.length, 1);
 });
 
+test('mode=animals needs no settings: no extra flags, the processor uses the fixed animals and the default confidence', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=animals');
+
+  assert.equal(res.status, 202);
+  const args = spawned[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'animals');
+  assert.ok(!args.includes('--classes') && !args.includes('--confidence'));
+  assert.ok(!args.includes('--color') && !args.includes('--threshold') && !args.includes('--box'));
+});
+
+test('mode=animals forwards confidence to TrackingApp', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=animals&confidence=0.55');
+
+  assert.equal(res.status, 202);
+  assert.equal(spawned[0][spawned[0].indexOf('--confidence') + 1], '0.55');
+});
+
+test('mode=animals refuses a confidence outside 0 (exclusive) to 1 with a 400 and starts no job', async () => {
+  const { app, spawned } = makeApp();
+
+  for (const bad of ['0', '-0.2', '1.5', 'abc', '']) {
+    const res = await supertest(app).post(`/process/clip.mp4?mode=animals&confidence=${bad}`);
+    assert.equal(res.status, 400, `confidence=${bad}`);
+    assert.match(res.body.error, /Invalid confidence/);
+  }
+  assert.equal(spawned.length, 0);
+});
+
+test('mode=animals ignores classes: the animal list is fixed, so --classes never reaches TrackingApp', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=animals&classes=person');
+
+  assert.equal(res.status, 202);
+  assert.ok(!spawned[0].includes('--classes'), 'the processor refuses --classes in the animals mode, so it must not be passed');
+});
+
 test('classes and confidence are ignored by the other modes, and objects settings never reach them', async () => {
   const { app, spawned } = makeApp();
 

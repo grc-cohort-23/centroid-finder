@@ -45,6 +45,15 @@ test('objects mode is in the catalog with optional classes and confidence params
   assert.ok(objects.params.every((p) => p.required === false), 'both objects params are optional');
 });
 
+test('animals mode is in the catalog with an optional confidence param and no classes param', () => {
+  const animals = getModes().find((m) => m.id === 'animals');
+  assert.ok(animals, 'animals mode missing from the catalog');
+  assert.equal(animals.experimental, true);
+  assert.equal(animals.license, 'Apache-2.0');
+  assert.deepEqual(animals.params.map((p) => p.name), ['confidence']);
+  assert.equal(animals.params[0].required, false);
+});
+
 test('color mode is not experimental', () => {
   const color = getModes().find((m) => m.id === 'color');
   assert.ok(color);
