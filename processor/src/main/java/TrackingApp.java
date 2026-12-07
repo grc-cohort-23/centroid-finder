@@ -13,7 +13,7 @@ import java.util.function.Function;
  *       --summary out.summary.json --mode color --color FF0000 --threshold 100 [--fps 10]
  *       [--annotated out.annotated.mp4]
  *   (modes: color needs --color and --threshold, click needs --box x,y,w,h, motion and faces need nothing,
- *   objects takes optional --classes person,car and --confidence 0.4;
+ *   objects takes optional --classes person,car and --confidence 0.4, animals takes only --confidence;
  *   --annotated also writes a video of the sampled frames with a box and id on every track, see
  *   {@link AnnotatedVideoWriter}, and names it in the summary)
  *
@@ -106,7 +106,7 @@ public class TrackingApp {
         // Objects mode uses ByteTrack: its second pass keeps a track alive through low-score frames.
         boolean manyObjects = ArgumentParser.MODE_MOTION.equals(arguments.mode())
                 || ArgumentParser.MODE_FACES.equals(arguments.mode());
-        Tracker tracker = ArgumentParser.MODE_OBJECTS.equals(arguments.mode())
+        Tracker tracker = ArgumentParser.usesObjectDetector(arguments.mode())
                 ? new ByteTrackTracker()
                 : manyObjects
                         ? new IouTracker()
@@ -211,7 +211,7 @@ public class TrackingApp {
         if (ArgumentParser.MODE_FACES.equals(arguments.mode())) {
             return new Setup(new YuNetFaceDetector(faceModelPath), "{}");
         }
-        if (ArgumentParser.MODE_OBJECTS.equals(arguments.mode())) {
+        if (ArgumentParser.usesObjectDetector(arguments.mode())) {
             java.util.Set<Integer> classIds = arguments.classIds();
             String classes = classIds == null ? "null"
                     : classIds.stream().map(id -> "\"" + CocoClasses.nameOf(id) + "\"")

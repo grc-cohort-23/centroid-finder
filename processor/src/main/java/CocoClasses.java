@@ -23,6 +23,14 @@ public final class CocoClasses {
 
     private static final Map<Integer, String> NAMES = new LinkedHashMap<>();
 
+    /**
+     * The animal classes the animals mode looks for: bird, cat, dog, horse, sheep, cow, elephant, bear,
+     * zebra and giraffe (category ids 16 to 25). COCO has no insects, fish or reptiles, so those are
+     * not found by this mode.
+     */
+    public static final java.util.Set<Integer> ANIMALS = java.util.Collections.unmodifiableSet(
+            new java.util.LinkedHashSet<>(java.util.List.of(16, 17, 18, 19, 20, 21, 22, 23, 24, 25)));
+
     static {
         String[] entries = {
             "1=person", "2=bicycle", "3=car", "4=motorcycle", "5=airplane", "6=bus", "7=train", "8=truck",

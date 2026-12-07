@@ -103,8 +103,8 @@ public final class ArgumentParser {
     /** The usage line printed when {@link TrackingApp}'s flags are wrong. */
     static final String TRACKING_USAGE =
             "Usage: java -cp videoprocessor.jar TrackingApp --input <video> --output <tracks.csv> "
-            + "--summary <summary.json> [--mode color|click|motion|faces|objects] "
-            + "[--color RRGGBB --threshold N | --box x,y,w,h | --classes person,car --confidence 0.4] "
+            + "--summary <summary.json> [--mode color|click|motion|faces|objects|animals] "
+            + "[--color RRGGBB --threshold N | --box x,y,w,h | --classes person,car --confidence 0.4 | --confidence 0.4] "
             + "[--fps N] [--annotated <video.mp4>]";
 
     /** The sampling rate when --fps is not given (detection modes want about 10 frames per second). */
@@ -125,8 +125,24 @@ public final class ArgumentParser {
     /** Objects mode: finds everyday objects (the 80 COCO classes) with RF-DETR, optionally only some classes. */
     static final String MODE_OBJECTS = "objects";
 
+    /**
+     * Animals mode: the objects mode with a fixed list of classes (the ten COCO animals, see
+     * {@link CocoClasses#ANIMALS}). It takes --confidence but not --classes.
+     */
+    static final String MODE_ANIMALS = "animals";
+
     /** The objects mode's lowest probability when --confidence is not given. */
     static final double DEFAULT_OBJECT_CONFIDENCE = 0.4;
+
+    /**
+     * Says whether a mode runs the RF-DETR object detector (and so uses ByteTrack and takes --confidence).
+     *
+     * @param mode a tracking mode id
+     * @return true for the objects and animals modes
+     */
+    static boolean usesObjectDetector(String mode) {
+        return MODE_OBJECTS.equals(mode) || MODE_ANIMALS.equals(mode);
+    }
 
     /** The message for a --confidence value outside 0 to 1. */
     static final String BAD_CONFIDENCE_MESSAGE = "--confidence must be a number greater than 0 and at most 1.";
@@ -215,15 +231,16 @@ public final class ArgumentParser {
 
         String mode = flags.getOrDefault("--mode", MODE_COLOR);
         if (!mode.equals(MODE_COLOR) && !mode.equals(MODE_CLICK) && !mode.equals(MODE_MOTION) && !mode.equals(MODE_FACES)
-                && !mode.equals(MODE_OBJECTS)) {
+                && !usesObjectDetector(mode)) {
             throw new ArgumentException(Problem.BAD_USAGE, "Unknown mode: " + mode + "\n" + TRACKING_USAGE);
         }
-        if (!mode.equals(MODE_OBJECTS)) {
-            for (String other : new String[] {"--classes", "--confidence"}) {
-                if (flags.containsKey(other)) {
-                    throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use " + other + "\n" + TRACKING_USAGE);
-                }
-            }
+        if (!mode.equals(MODE_OBJECTS) && flags.containsKey("--classes")) {
+            throw new ArgumentException(Problem.BAD_USAGE, mode.equals(MODE_ANIMALS)
+                    ? "The animals mode has a fixed list of animals; use --mode objects --classes ... for your own list\n" + TRACKING_USAGE
+                    : "The " + mode + " mode does not use --classes\n" + TRACKING_USAGE);
+        }
+        if (!usesObjectDetector(mode) && flags.containsKey("--confidence")) {
+            throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use --confidence\n" + TRACKING_USAGE);
         }
 
         double fps = DEFAULT_FPS;
@@ -238,13 +255,14 @@ public final class ArgumentParser {
             }
         }
 
-        if (mode.equals(MODE_OBJECTS)) {
+        if (usesObjectDetector(mode)) {
             for (String other : new String[] {"--color", "--threshold", "--box"}) {
                 if (flags.containsKey(other)) {
-                    throw new ArgumentException(Problem.BAD_USAGE, "The objects mode does not use " + other + "\n" + TRACKING_USAGE);
+                    throw new ArgumentException(Problem.BAD_USAGE, "The " + mode + " mode does not use " + other + "\n" + TRACKING_USAGE);
                 }
             }
-            java.util.Set<Integer> classIds = flags.containsKey("--classes") ? parseClasses(flags.get("--classes")) : null;
+            java.util.Set<Integer> classIds = mode.equals(MODE_ANIMALS) ? CocoClasses.ANIMALS
+                    : flags.containsKey("--classes") ? parseClasses(flags.get("--classes")) : null;
             double confidence = DEFAULT_OBJECT_CONFIDENCE;
             if (flags.containsKey("--confidence")) {
                 try {
