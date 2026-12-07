@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox, isValidClasses, isValidConfidence } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox, isValidClasses, isValidConfidence, COCO_CLASS_NAMES } from '../lib/validate.js';
 
 // --- isSafeFilename ---
 
@@ -190,6 +190,26 @@ test('isValidClasses rejects an empty list, an empty entry and characters outsid
   for (const bad of ['', '   ', 'person,', ',car', 'person,,car', 'car;rm -rf', 'a$b', 'a/b', 'a&b', 'car_wash', 'cat\nperson']) {
     assert.ok(!isValidClasses(bad), JSON.stringify(bad));
   }
+});
+
+test('isValidClasses matches names the way the processor does: case, underscores and hyphens', () => {
+  assert.ok(isValidClasses('PERSON'));
+  assert.ok(isValidClasses('Traffic_Light'));
+  assert.ok(isValidClasses('traffic-light, HOT DOG'));
+  assert.ok(isValidClasses(' sports_ball '));
+});
+
+test('COCO_CLASS_NAMES has the 80 classes', () => {
+  assert.equal(COCO_CLASS_NAMES.size, 80);
+  for (const name of ['person', 'traffic light', 'cell phone', 'toothbrush']) {
+    assert.ok(COCO_CLASS_NAMES.has(name), name);
+  }
+});
+
+test('isValidClasses rejects class names not in the COCO catalog', () => {
+  assert.ok(!isValidClasses('dragon'));
+  assert.ok(!isValidClasses('person,dragon'));
+  assert.ok(!isValidClasses('unicorn,car'));
 });
 
 test('isValidClasses rejects non-string input, such as a repeated query parameter', () => {
