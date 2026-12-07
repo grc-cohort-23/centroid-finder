@@ -1,10 +1,15 @@
 # Centroid Finder
 
-Tracks a colored object through a video. Give it a video and a target color, and it finds the largest patch of that color in every frame and writes where its center (centroid) is over time, as a CSV of `seconds,x,y`.
+![Centroid Finder tracking a salamander and showing its speed](docs/demo.gif)
 
-The project has two parts:
+Our project takes a video and tracks an object based on its color. It follows the object throughout the video and records its position over time. We also added the ability to calculate its speed and direction, and to track two different objects at the same time as long as they have different colors.
+
+**Tech stack:** Java 21, JavaCV (FFmpeg), Maven, JUnit 5 · Node.js, Express, TypeScript, Vitest · Neon (PostgreSQL) · React, Vite, Cypress
+
+The project has three parts:
 - **`processor/`**: a Java program that does the video processing and builds `videoprocessor.jar`.
 - **`server/`**: an Express + TypeScript server that implements the [Salamander API](https://github.com/auberonedu/salamander-api) by running the JAR, and keeps track of jobs in a Neon (PostgreSQL) database.
+- **Frontend**: a React app in its own repo, [centroid-finder-frontend](https://github.com/pdunmire-pcd/centroid-finder-frontend). You pick a video and colors, start a job, and watch the tracked path and speed drawn over the video.
 
 ## How it works
 
@@ -14,9 +19,31 @@ For every frame of the video, the processor:
 3. **Picks the largest group** and takes its centroid (the average x and y of its pixels).
 4. **Writes one CSV row**: `seconds,x,y`. If no group is found, the row is `seconds,-1,-1`.
 
-Frames are processed on several threads at once, but the rows are still written in frame order. Groups whose centroid is in the top 30 rows of the frame are ignored, because the salamander videos have a dark strip along the top edge (see `TOP_MARGIN` in `VideoSummaryApp`).
+Frames are processed on several threads at once, but the rows are still written in frame order. On the 8-minute `ensantina.mp4`, this took processing from 77 s to about 6.5 s, with the same CSV output (see [`progress-parallel.md`](processor/docs/progress-parallel.md)). Groups whose centroid is in the top 30 rows of the frame are ignored, because the salamander videos have a dark strip along the top edge (see `TOP_MARGIN` in `VideoSummaryApp`).
 
-The server never does any of this itself. It starts the JAR in the background, saves the job in the database, and marks it done or failed when the JAR exits.
+### Speed and direction
+
+The app calculates speed by comparing the object's position in the current frame to its position in the previous frame. It measures how far the object moved and divides that by the time between the frames. This gives us its speed in pixels per second. Direction tells us which way the object is moving based on the angle of its movement.
+
+### Tracking two objects
+
+We made it possible to track two objects by giving each one a different color. This makes it easier for the application to tell them apart. It tracks each color separately and then combines the results into one file. Each object also gets its own ID so we know which results belong to which object.
+
+### What the server does
+
+The server manages the tracking process and tells the Java program which steps to run. The Java program does the actual tracking and calculations. The server makes sure each step happens in the right order, and if something goes wrong, it reports which step failed.
+
+### Result CSV formats
+
+None of the CSVs have a header row. `-1,-1` means the object wasn't found in that frame.
+
+| Job | Columns | Example row |
+|---|---|---|
+| The JAR on its own | `seconds,x,y` | `0.040,153,199` |
+| A normal job from the server | `seconds,x,y,speed,direction` | `0.040,153,199,100.0,0.0` |
+| A two-color job from the server | `seconds,id,x,y` | `0.040,1,153,199` |
+
+The frontend tells them apart by counting columns: 4 means a two-color result.
 
 ## Project structure
 
@@ -25,12 +52,15 @@ centroid-finder/
 ├── processor/          Java video processor (Maven project)
 │   ├── src/main/       program code
 │   ├── src/test/       JUnit 5 tests
-│   ├── sampleInput/    a sample video and image
-│   └── sampleOutput/   expected output for the sample image
+│   ├── sampleInput/    a sample video and image (also where the test videos go)
+│   ├── sampleOutput/   expected output for the sample image
+│   └── scripts/        make-test-videos.sh
 ├── server/             Express + TypeScript server
 │   ├── src/            routes, job stores, and their tests
 │   └── schema.sql      the database's jobs table
+├── docs/               demo.gif
 ├── .env.example        the settings the server needs (copy it to .env)
+├── goals.md            our Easy / Goal / Stretch / Impossible goals
 ├── plan.md             design of the video processor
 └── serverPlan.md       design of the server
 ```
@@ -89,6 +119,40 @@ java -cp target/classes io.github.nadia5129.centroidfinder.ImageSummaryApp sampl
 
 The output should match the files in `sampleOutput/`.
 
+### Speed and direction, and merging two colors
+
+The JAR's main class is `VideoSummaryApp`, so these two apps are run with `-cp` and their class name:
+
+```
+# add speed and direction to a seconds,x,y CSV
+java -cp target/videoprocessor.jar io.github.nadia5129.centroidfinder.SpeedDirectionApp <inputCsv> <outputCsv>
+
+# merge one seconds,x,y CSV per color into one seconds,id,x,y CSV (output file first)
+java -cp target/videoprocessor.jar io.github.nadia5129.centroidfinder.MultiObjectApp <outputCsv> <inputCsv1> <inputCsv2>
+```
+
+Example, tracking both circles in a test video:
+
+```
+java -jar target/videoprocessor.jar sampleInput/test-red-blue.mp4 red.csv e53936 60
+java -jar target/videoprocessor.jar sampleInput/test-red-blue.mp4 blue.csv 1d62e8 60
+java -cp target/videoprocessor.jar io.github.nadia5129.centroidfinder.MultiObjectApp both.csv red.csv blue.csv
+```
+
+### Test videos
+
+`scripts/make-test-videos.sh` makes three 10-second videos in `sampleInput/`, each with two colored circles that never overlap. It needs ffmpeg. Videos aren't committed, so run it once after cloning:
+
+```
+bash scripts/make-test-videos.sh
+```
+
+| Video | Colors to track (threshold 60) |
+|---|---|
+| `test-red-blue.mp4` | red `e53936`, blue `1d62e8` |
+| `test-green-orange.mp4` | green `2f7d33`, orange `fb8c00` |
+| `test-purple-yellow.mp4` | purple `8e23a9`, yellow `fdd735` (yellow stops for 2 s, to check a speed of 0) |
+
 ## Server
 
 ### Setup
@@ -136,13 +200,13 @@ From the Salamander API:
 |---|---|---|
 | `GET /api/videos` | lists the video file names in the videos folder | 500 |
 | `GET /thumbnail/{filename}` | the video's first frame as a JPEG | 500 |
-| `POST /process/{filename}?targetColor=ff0000&threshold=120` | starts processing a video, and sends back `{ "jobId": "..." }` with a 202 right away | 400, 500 |
+| `POST /process/{filename}?targetColor=ff0000&threshold=120` | starts processing a video, and sends back `{ "jobId": "..." }` with a 202 right away. Add `&secondColor=0000ff` to track a second object of another color. | 400, 500 |
 | `GET /process/{jobId}/status` | `processing`, `done` (with a `result` link to the CSV), or `error` (with an `error` message) | 404, 500 |
 | `GET /videos/{filename}` | the video file itself | 404 |
-| `GET /results/{jobId}.csv` | a finished job's CSV (`seconds,x,y` rows) | 404 |
+| `GET /results/{jobId}.csv` | a finished job's CSV (see [Result CSV formats](#result-csv-formats)) | 404 |
 
 `POST /process` checks its input before starting a job, and sends a 400 if:
-- `targetColor` isn't 6 hex digits (like `ff0000`)
+- `targetColor` (or `secondColor`, when it's given) isn't 6 hex digits (like `ff0000`)
 - `threshold` isn't a whole number from 0 to 2147483647
 - the file isn't a `.mp4` or `.mov`, or isn't in the videos folder
 
@@ -157,25 +221,60 @@ Extra endpoints for the frontend:
 | `GET /api/jobs/{jobId}` | one job | 404, 500 |
 | `GET /api/health` | `{ "ok": true, "version": "..." }`, to check the server is up | none |
 
+## Running the whole app
+
+The frontend's start script runs the server and the frontend together.
+
+1. Do the [server setup](#setup) above, including the JAR and `.env`.
+2. Clone the frontend next to this repo, so the two folders sit side by side:
+   ```
+   git clone https://github.com/pdunmire-pcd/centroid-finder-frontend.git
+   ```
+   The script looks for this repo in a folder called `centroid-finder` next to the frontend. If yours has another name, set `BACKEND_DIR` to its `server/` folder when you start it.
+3. From the frontend folder:
+   ```
+   npm install
+   npm run dev
+   ```
+   This starts the server on port 3001 and the frontend at `http://localhost:5173`. Press `Ctrl+C` to stop both.
+
+To try the frontend without the server, database or JAR, run `npm run dev:mock` instead. It uses sample data.
+
 ## Testing
 
 | Part | Command | Notes |
 |---|---|---|
-| Video processor | `mvn test` (from `processor/`) | JUnit 5, using fakes instead of mocking libraries |
-| Server | `npm test` (from `server/`) | Vitest. Uses a fake job store and a fake JAR runner, so it doesn't need the database or the JAR, but some tests use ffmpeg. |
+| Video processor | `mvn test` (from `processor/`) | JUnit 5, using fakes instead of mocking libraries (169 tests) |
+| Server | `npm test` (from `server/`) | Vitest. Uses a fake job store and a fake JAR runner, so it doesn't need the database or the JAR, but some tests use ffmpeg. (106 tests) |
+| Frontend | `npm test`, `npx tsc -b`, `npm run lint` (from the frontend repo) | Vitest unit tests (332 tests), plus Cypress component tests with `npm run test:component` |
 
 GitHub Actions runs the Java tests on every pull request to `main`.
 
+## Known limits
+
+1. The application can only track one object per color. If there are multiple objects with the same color, it might switch between them.
+2. If something gets in front of the object, it can affect the tracking because the application might calculate the wrong center position. If the object is completely covered, it won't be detected.
+3. In the two-object tracking mode, the video shows both objects, but the summary, chart, and table currently only display information for the first object.
+
 ## Design docs
 
+- [`goals.md`](goals.md): our goals (Easy, Goal, Stretch, Impossible), what we finished, and why we switched to the backup plan
 - [`plan.md`](plan.md): how the video processor is designed, and why
 - [`serverPlan.md`](serverPlan.md): every endpoint, the design decisions (Express, TypeScript, Neon, ffmpeg), and open questions
 - [`options.md`](options.md): the video libraries we compared, and why we chose JavaCV
 - [`processor/docs/progress-parallel.md`](processor/docs/progress-parallel.md): how the parallel speed-up was built and checked
 
-## Team
+## Who did what
 
-Paris, Nadia, and Jessica.
+<!-- Paris and Nadia: add your own lines below. Also agree on one honest sentence about how we used AI. -->
+
+- **Jessica:**
+    - **VideoSummaryApp:** I worked on the main Java application that processes the video, tracks the object in each frame, and saves the tracking results to a CSV file.
+    - **Express Server Setup:** I set up the Express server using app.ts and index.ts. This provided the starting structure for the backend and allowed us to build additional routes as the project grew.
+    - **Video List and Thumbnail Routes:** I created the routes that allow the frontend to retrieve the list of available videos and their thumbnail previews. These are used on the application's main page to display the videos.
+    - **Database Connection Handling (PR #7):** I updated the server to handle database connection errors without crashing. Before this change, losing the database connection could cause the entire server to stop running. This made the backend more reliable.
+- **Paris:**
+- **Nadia:**
 
 ## License
 
