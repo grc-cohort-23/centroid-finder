@@ -103,6 +103,72 @@ test('mode=click needs a valid box', async () => {
   assert.equal(spawned.length, 1);
 });
 
+test('mode=objects needs no settings: every class, the default confidence, no extra flags', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=objects');
+
+  assert.equal(res.status, 202);
+  const args = spawned[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'objects');
+  assert.ok(!args.includes('--classes') && !args.includes('--confidence'));
+  assert.ok(!args.includes('--color') && !args.includes('--threshold') && !args.includes('--box'));
+});
+
+test('mode=objects forwards classes and confidence to TrackingApp', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=objects&classes=person,traffic%20light&confidence=0.55');
+
+  assert.equal(res.status, 202);
+  const args = spawned[0];
+  assert.equal(args[args.indexOf('--classes') + 1], 'person,traffic light');
+  assert.equal(args[args.indexOf('--confidence') + 1], '0.55');
+});
+
+test('mode=objects refuses bad classes with a 400 and starts no job', async () => {
+  const { app, spawned } = makeApp();
+
+  const odd = await supertest(app).post('/process/clip.mp4?mode=objects&classes=invalid!@%23');
+  const empty = await supertest(app).post('/process/clip.mp4?mode=objects&classes=');
+  const repeated = await supertest(app).post('/process/clip.mp4?mode=objects&classes=person&classes=car');
+
+  for (const res of [odd, empty, repeated]) {
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /Invalid classes/);
+  }
+  assert.equal(spawned.length, 0);
+});
+
+test('mode=objects refuses a confidence outside 0 (exclusive) to 1 with a 400 and starts no job', async () => {
+  const { app, spawned } = makeApp();
+
+  for (const bad of ['0', '-0.2', '1.5', 'abc', '']) {
+    const res = await supertest(app).post(`/process/clip.mp4?mode=objects&confidence=${bad}`);
+    assert.equal(res.status, 400, `confidence=${bad}`);
+    assert.match(res.body.error, /Invalid confidence/);
+  }
+  assert.equal(spawned.length, 0);
+});
+
+test('mode=objects accepts a confidence of exactly 1', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=objects&confidence=1');
+
+  assert.equal(res.status, 202);
+  assert.equal(spawned.length, 1);
+});
+
+test('classes and confidence are ignored by the other modes, and objects settings never reach them', async () => {
+  const { app, spawned } = makeApp();
+
+  const res = await supertest(app).post('/process/clip.mp4?mode=motion&classes=person&confidence=0.5');
+
+  assert.equal(res.status, 202);
+  assert.ok(!spawned[0].includes('--classes') && !spawned[0].includes('--confidence'));
+});
+
 test('a request with no mode still runs the original positional JAR call', async () => {
   const { app, spawned } = makeApp();
 

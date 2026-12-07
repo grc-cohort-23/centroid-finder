@@ -73,6 +73,30 @@ const MODES = [
       },
     ],
   },
+  {
+    id: 'objects',
+    name: 'Objects',
+    description: 'Detects and tracks everyday objects using RF-DETR (80 COCO classes).',
+    speed: 'slow',
+    experimental: true,
+    license: 'Apache-2.0',
+    params: [
+      {
+        name: 'classes',
+        type: 'classes',
+        required: false,
+        description: 'Comma-separated COCO class names to track (e.g. person,car). Omit to track all 80 classes.',
+      },
+      {
+        name: 'confidence',
+        type: 'float',
+        required: false,
+        min: 0,
+        max: 1,
+        description: 'Minimum detection confidence from 0 to 1 (default 0.4).',
+      },
+    ],
+  },
 ];
 
 export function getModes() {

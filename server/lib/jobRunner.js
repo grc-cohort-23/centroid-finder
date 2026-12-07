@@ -24,6 +24,8 @@ import { access } from 'fs/promises';
  * @param {string}   [opts.threshold]    - integer threshold as string, color mode
  * @param {string}   [opts.mode]         - TrackingApp mode id; omit to use VideoSummaryApp
  * @param {string}   [opts.box]          - "x,y,w,h" bounding box string, click mode
+ * @param {string}   [opts.classes]      - comma-separated COCO class names, objects mode
+ * @param {string}   [opts.confidence]   - float 0–1 as string, objects mode
  * @param {Function} [opts.spawnFn]      - injectable spawn function; defaults to child_process.spawn
  * @param {Function}  opts.updateJob     - `store.updateJob` from the injected job store
  */
@@ -38,6 +40,8 @@ export function runJob({
   threshold,
   mode,
   box,
+  classes,
+  confidence,
   spawnFn = nodeSpawn,
   updateJob,
 }) {
@@ -55,6 +59,9 @@ export function runJob({
       args.push('--color', targetColor, '--threshold', threshold);
     } else if (mode === 'click') {
       args.push('--box', box);
+    } else if (mode === 'objects') {
+      if (classes) args.push('--classes', classes);
+      if (confidence) args.push('--confidence', confidence);
     }
     if (annotatedPath) {
       args.push('--annotated', annotatedPath);

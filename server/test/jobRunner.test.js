@@ -381,3 +381,83 @@ test('with mode and annotatedPath, result has annotated: null when processor did
   assert.equal(job.status, 'done');
   assert.equal(job.result.annotated, null);
 });
+
+// --- objects mode param tests ---
+
+test('with mode=objects and classes, --classes flag is passed to TrackingApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000016';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'objects',
+    classes: 'person,car',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'objects');
+  assert.ok(args.includes('--classes'));
+  assert.equal(args[args.indexOf('--classes') + 1], 'person,car');
+  assert.equal(args.includes('--color'), false);
+  assert.equal(args.includes('--threshold'), false);
+});
+
+test('with mode=objects and confidence, --confidence flag is passed to TrackingApp', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000017';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'objects',
+    confidence: '0.6',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.ok(args.includes('--confidence'));
+  assert.equal(args[args.indexOf('--confidence') + 1], '0.6');
+});
+
+test('with mode=objects and no optional params, no --classes or --confidence flags are added', async () => {
+  const jobId = 'aaaaaaaa-0000-4000-8000-000000000018';
+  const outputPath = join(outputDir, `${jobId}.tracks.csv`);
+  const summaryPath = join(outputDir, `${jobId}.summary.json`);
+  await saveJob({ jobId, status: 'processing' });
+
+  const spawnCalls = [];
+  const child = makeFakeChild();
+  runJob({
+    jobId,
+    jarPath: '/fake/videoprocessor.jar',
+    videoPath: '/fake/video.mp4',
+    outputPath,
+    summaryPath,
+    mode: 'objects',
+    spawnFn: (...args) => { spawnCalls.push(args); return child; },
+    updateJob: store.updateJob,
+  });
+
+  const [, args] = spawnCalls[0];
+  assert.equal(args[args.indexOf('--mode') + 1], 'objects');
+  assert.equal(args.includes('--classes'), false);
+  assert.equal(args.includes('--confidence'), false);
+});

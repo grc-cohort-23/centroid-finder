@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isUuid, isValidBox, isValidClasses, isValidConfidence } from '../lib/validate.js';
 
 // --- isSafeFilename ---
 
@@ -176,4 +176,45 @@ test('isValidBox rejects non-string input', () => {
   assert.ok(!isValidBox(42));
   assert.ok(!isValidBox(null));
   assert.ok(!isValidBox(undefined));
+});
+
+// --- isValidClasses ---
+
+test('isValidClasses accepts one or several COCO class names, including names with spaces', () => {
+  assert.ok(isValidClasses('person'));
+  assert.ok(isValidClasses('person,car'));
+  assert.ok(isValidClasses('person, traffic light , hot dog'));
+});
+
+test('isValidClasses rejects an empty list, an empty entry and characters outside letters, digits, spaces and hyphens', () => {
+  for (const bad of ['', '   ', 'person,', ',car', 'person,,car', 'car;rm -rf', 'a$b', 'a/b', 'a&b', 'car_wash', 'cat\nperson']) {
+    assert.ok(!isValidClasses(bad), JSON.stringify(bad));
+  }
+});
+
+test('isValidClasses rejects non-string input, such as a repeated query parameter', () => {
+  assert.ok(!isValidClasses(['person', 'car']));
+  assert.ok(!isValidClasses(undefined));
+  assert.ok(!isValidClasses(null));
+  assert.ok(!isValidClasses(42));
+});
+
+// --- isValidConfidence ---
+
+test('isValidConfidence accepts numbers above 0 up to and including 1', () => {
+  for (const good of ['0.4', '0.01', '1', '1.0', '.5', '5e-1']) {
+    assert.ok(isValidConfidence(good), good);
+  }
+});
+
+test('isValidConfidence rejects 0, negatives, values above 1 and non-numbers', () => {
+  for (const bad of ['0', '0.0', '-0.1', '1.01', '2', 'high', 'NaN', 'Infinity', '']) {
+    assert.ok(!isValidConfidence(bad), JSON.stringify(bad));
+  }
+});
+
+test('isValidConfidence rejects non-string input', () => {
+  assert.ok(!isValidConfidence(0.5));
+  assert.ok(!isValidConfidence(['0.5']));
+  assert.ok(!isValidConfidence(undefined));
 });

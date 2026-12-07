@@ -35,6 +35,16 @@ test('catalog includes color, motion, faces and click modes', () => {
   }
 });
 
+test('objects mode is in the catalog with optional classes and confidence params', () => {
+  const objects = getModes().find((m) => m.id === 'objects');
+  assert.ok(objects, 'objects mode missing from the catalog');
+  assert.equal(objects.experimental, true);
+  assert.equal(objects.license, 'Apache-2.0');
+  const names = objects.params.map((p) => p.name);
+  assert.deepEqual(names, ['classes', 'confidence']);
+  assert.ok(objects.params.every((p) => p.required === false), 'both objects params are optional');
+});
+
 test('color mode is not experimental', () => {
   const color = getModes().find((m) => m.id === 'color');
   assert.ok(color);

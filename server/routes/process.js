@@ -3,13 +3,13 @@ import { access } from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
-import { isSafeFilename, isValidColor, isValidThreshold, isValidBox } from '../lib/validate.js';
+import { isSafeFilename, isValidColor, isValidThreshold, isValidBox, isValidClasses, isValidConfidence } from '../lib/validate.js';
 import { runJob } from '../lib/jobRunner.js';
 import { isEnabled } from '../lib/features.js';
 import { getMode } from '../lib/modes.js';
 
 /** The modes that TrackingApp can run today; keep in step with the processor's --mode values. */
-const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces']);
+const RUNNABLE_MODES = new Set(['color', 'click', 'motion', 'faces', 'objects']);
 
 /**
  * Creates the process router wired to a specific job store.
@@ -47,7 +47,7 @@ export function createProcessRouter(store, {
    */
   router.post('/process/:filename', async (req, res) => {
     const { filename } = req.params;
-    const { targetColor, threshold, mode, box } = req.query;
+    const { targetColor, threshold, mode, box, classes, confidence } = req.query;
 
     // A request with mode requires the `modes` feature flag.
     if (mode) {
@@ -75,6 +75,13 @@ export function createProcessRouter(store, {
       }
       if (!isValidBox(box)) {
         return res.status(400).json({ error: 'Invalid box: must be x,y,w,h integers with positive w and h.' });
+      }
+    } else if (mode === 'objects') {
+      if (classes !== undefined && !isValidClasses(classes)) {
+        return res.status(400).json({ error: 'Invalid classes: must be a comma-separated list of COCO class names (letters, digits, spaces and hyphens only).' });
+      }
+      if (confidence !== undefined && !isValidConfidence(confidence)) {
+        return res.status(400).json({ error: 'Invalid confidence: must be a number greater than 0 and at most 1.' });
       }
     } else if (mode === 'motion' || mode === 'faces') {
       // These modes have no settings. A color or box sent with them is simply not used.
@@ -154,6 +161,8 @@ export function createProcessRouter(store, {
         threshold,
         mode,
         box,
+        classes,
+        confidence,
         updateJob: updateJobTracked,
         ...(spawnFn && { spawnFn }),
       });

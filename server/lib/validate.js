@@ -65,6 +65,33 @@ export function isValidBox(box) {
 }
 
 /**
+ * Returns true if `classes` is a valid comma-separated list of COCO class name strings.
+ * Each name must be non-empty and contain only letters, digits, spaces and hyphens.
+ * Does not check whether the names are in the COCO catalog; the processor does that.
+ *
+ * @param {unknown} classes
+ * @returns {boolean}
+ */
+export function isValidClasses(classes) {
+  if (typeof classes !== 'string' || classes.trim().length === 0) return false;
+  return classes.split(',').every((c) => /^[a-zA-Z0-9 -]+$/.test(c.trim()) && c.trim().length > 0);
+}
+
+/**
+ * Returns true if `confidence` is a string representing a number greater than 0 and at most 1.
+ * Zero is refused because the processor refuses it; catching it here gives an immediate 400
+ * instead of a job that starts and then fails.
+ *
+ * @param {unknown} confidence
+ * @returns {boolean}
+ */
+export function isValidConfidence(confidence) {
+  if (typeof confidence !== 'string') return false;
+  const n = Number(confidence);
+  return !isNaN(n) && n > 0 && n <= 1;
+}
+
+/**
  * Returns true if `id` matches the standard UUID v4 format.
  * Used by jobStore to reject obviously invalid jobIds before hitting the
  * filesystem.
