@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- A hung processing job no longer holds its slot until a restart: the server stops any job that runs longer than `JOB_TIMEOUT_MINUTES` (default 3) and marks it as failed.
+
 ## [0.7.0] - 2026-12-07
 
 Multi-mode tracking, phase 1: the backend can now track by color (as before), by motion, by faces and by a box drawn on the first frame, and, with the object detector, by everyday objects, animals and cars (with line crossings). It writes a tracks CSV, a summary JSON and an annotated MP4 for the new modes, and accepts a job that the browser finished itself. Not in this release: LiDAR (moved to v0.8.0), and any feature flag that is still off (`modes` is the one the demo needs; the ByteTrack tracker is built and tested but not used by a mode yet).

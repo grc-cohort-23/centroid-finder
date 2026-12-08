@@ -570,3 +570,34 @@ test('with mode=cars and confidence, --confidence is passed and --line is omitte
   assert.equal(args[args.indexOf('--confidence') + 1], '0.5');
   assert.equal(args.includes('--line'), false);
 });
+
+test('a job that runs past the time limit is killed and marked as an error', async () => {
+  const jobId = '7f1c2b9e-3a4d-4c6f-9b21-5e8d0a7c4f13';
+  await saveJob({ jobId, status: 'processing' });
+  const child = makeFakeChild();
+  const signals = [];
+  child.kill = (signal) => { signals.push(signal); child.emitExit(null); };
+
+  const finished = new Promise((resolve) => {
+    runJob({
+      jobId,
+      jarPath: '/fake/videoprocessor.jar',
+      videoPath: '/fake/video.mp4',
+      outputPath: join(outputDir, `${jobId}.csv`),
+      targetColor: 'ff0000',
+      threshold: '50',
+      timeoutMs: 20,
+      spawnFn: () => child,
+      updateJob: async (id, changes) => { await store.updateJob(id, changes); resolve(); },
+    });
+  });
+  // The runner's timer is unref'd, so keep the test process alive while it waits.
+  const keepAlive = setInterval(() => {}, 10);
+  await finished;
+  clearInterval(keepAlive);
+
+  assert.deepEqual(signals, ['SIGKILL']);
+  const job = await getJob(jobId);
+  assert.equal(job.status, 'error');
+  assert.match(job.error, /stopped after/);
+});

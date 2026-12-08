@@ -1,5 +1,6 @@
 import { spawn as nodeSpawn } from 'child_process';
 import { access } from 'fs/promises';
+import { config } from '../config.js';
 
 /**
  * Spawns the Java processor JAR as a background process and updates the job
@@ -28,6 +29,7 @@ import { access } from 'fs/promises';
  * @param {string}   [opts.confidence]   - float 0–1 as string, objects/animals/cars mode
  * @param {string}   [opts.line]         - "x1,y1,x2,y2" counting line, cars mode
  * @param {Function} [opts.spawnFn]      - injectable spawn function; defaults to child_process.spawn
+ * @param {number}   [opts.timeoutMs]    - kill the processor after this long, so a hung job frees its slot
  * @param {Function}  opts.updateJob     - `store.updateJob` from the injected job store
  */
 export function runJob({
@@ -45,6 +47,7 @@ export function runJob({
   confidence,
   line,
   spawnFn = nodeSpawn,
+  timeoutMs = config.jobTimeoutMinutes * 60_000,
   updateJob,
 }) {
   let args;
@@ -87,13 +90,25 @@ export function runJob({
 
   child.stderr.on('data', (chunk) => { stderrOutput += chunk.toString(); });
 
+  // SIGKILL because a processor stuck in native code may never act on a polite SIGTERM.
+  // The kill makes 'exit' fire, which records the error below.
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    console.error(`[job ${jobId}] timed out after ${timeoutMs / 60_000} minutes, stopping it`);
+    child.kill('SIGKILL');
+  }, timeoutMs);
+  timer.unref();
+
   child.on('error', async (err) => {
+    clearTimeout(timer);
     console.error(`[job ${jobId}] spawn error:`, err.message);
     await updateJob(jobId, { status: 'error', error: 'Error processing video: could not start the processor' })
       .catch(console.error);
   });
 
   child.on('exit', async (code) => {
+    clearTimeout(timer);
     try {
       let outputExists = true;
       await access(outputPath).catch(() => { outputExists = false; });
@@ -117,7 +132,9 @@ export function runJob({
         }
         await updateJob(jobId, {
           status: 'error',
-          error: `Error processing video: exited with code ${code}`,
+          error: timedOut
+            ? `Error processing video: stopped after ${timeoutMs / 60_000} minutes`
+            : `Error processing video: exited with code ${code}`,
         });
       }
     } catch (err) {
