@@ -69,7 +69,7 @@ docker stop centroid-finder && docker rm centroid-finder
 | `FRONTEND_DIST` | `frontend-dist` | Already baked into the image |
 | `MAX_UPLOAD_MB` | `200` | Maximum upload size in MB |
 | `MAX_CONCURRENT_JOBS` | `2` | Maximum simultaneous processing jobs |
-| `JOB_TIMEOUT_MINUTES` | `3` | A job running longer than this is stopped and marked as failed |
+| `JOB_TIMEOUT_MINUTES` | `5` | A job running longer than this is stopped and marked as failed |
 | `NODE_ENV` | `production` | Set to `development` over plain HTTP |
 | `FEATURES` | _(none)_ | Comma-separated feature flags, e.g. `modes,depth3d` |
 

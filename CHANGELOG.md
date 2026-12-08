@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
-- A hung processing job no longer holds its slot until a restart: the server stops any job that runs longer than `JOB_TIMEOUT_MINUTES` (default 3) and marks it as failed.
+- A hung processing job no longer holds its slot until a restart: the server stops any job that runs longer than `JOB_TIMEOUT_MINUTES` (default 5) and marks it as failed.
 
 ## [0.7.0] - 2026-12-07
 

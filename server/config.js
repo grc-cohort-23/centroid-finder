@@ -31,7 +31,7 @@ export const config = {
   frontendDist: fromRoot(process.env.FRONTEND_DIST || 'frontend-dist'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 200,
   maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS) || 2,
-  jobTimeoutMinutes: Number(process.env.JOB_TIMEOUT_MINUTES) || 3,
+  jobTimeoutMinutes: Number(process.env.JOB_TIMEOUT_MINUTES) || 5,
   // The session cookie is only marked Secure in production (it needs HTTPS).
   secureCookies: process.env.NODE_ENV === 'production',
 };
