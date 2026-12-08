@@ -205,4 +205,40 @@ public class SamplingVideoGroupFinderTest {
         assertEquals(2, results.size());
         assertEquals(2, grabber.nextFrameCalls);
     }
+
+    // A custom detector and tracker are used instead of the color pipeline: the row comes from
+    // the first track the tracker returns, and the tracker sees each sampled frame's timestamp
+    @Test
+    void customDetectorAndTracker_rowComesFromTheFirstTrack() {
+        List<Double> timestampsSeen = new java.util.ArrayList<>();
+        Detector detector = frame -> List.of(new Detection("face", 0.9, new Coordinate(1, 2), 5));
+        Tracker tracker = (timestamp, detections) -> {
+            timestampsSeen.add(timestamp);
+            return List.of(new Track(7, new Detection("face", 0.9, new Coordinate(30, 40), 5)));
+        };
+        StubGrabber grabber = new StubGrabber(List.of(new FrameData(image, 0.0), new FrameData(image, 0.5)));
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(grabber, detector, tracker, 0.5);
+
+        List<VideoResult> results = finder.findCentroids();
+
+        assertEquals(List.of(
+                new VideoResult(0.0, new Coordinate(30, 40)),
+                new VideoResult(0.5, new Coordinate(30, 40))), results);
+        assertEquals(List.of(0.0, 0.5), timestampsSeen);
+    }
+
+    // Frames exactly on schedule are all sampled even when the doubles are a hair off (0.1 + 0.1 is
+    // not exactly 0.2 for every pair), so a 10 fps video sampled at 10 fps gives every frame
+    @Test
+    void framesOnSchedule_areAllSampledDespiteRoundingError() {
+        List<FrameData> frames = new java.util.ArrayList<>();
+        for (int n = 0; n < 20; n++) {
+            frames.add(new FrameData(image, n / 10.0));
+        }
+        StubGrabber grabber = new StubGrabber(frames);
+        SamplingVideoGroupFinder finder = new SamplingVideoGroupFinder(
+                grabber, new StubImageGroupFinder(List.of(new Group(1, new Coordinate(0, 0)))), 1.0 / 10.0);
+
+        assertEquals(20, finder.findCentroids().size());
+    }
 }

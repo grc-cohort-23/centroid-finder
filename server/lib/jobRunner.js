@@ -5,51 +5,89 @@ import { access } from 'fs/promises';
  * Spawns the Java processor JAR as a background process and updates the job
  * record when it finishes or fails.
  *
- * Separated from routes/process.js so the spawn logic can be unit-tested
- * without HTTP infrastructure, and so the route stays focused on validation
- * and responding.
+ * When `mode` is omitted the original VideoSummaryApp is called with four
+ * positional arguments (backward-compatible). When `mode` is provided, the new
+ * TrackingApp is called with named flags and writes both a tracks CSV and a
+ * summary JSON; the job result becomes `{ tracks, summary, annotated }` instead
+ * of a plain CSV path. `annotated` is the served path of the annotated MP4, or
+ * null when the processor did not write one (it writes every sampled frame, with
+ * or without detections, so it only skips the file when no frame was sampled).
  *
  * @param {object}   opts
- * @param {string}   opts.jobId      - UUID for the job (used to update the store)
- * @param {string}   opts.jarPath    - absolute path to videoprocessor.jar
- * @param {string}   opts.videoPath  - absolute path to the input video file
- * @param {string}   opts.outputPath - absolute path where the JAR should write the CSV
- * @param {string}   opts.targetColor - 6-char hex color (RRGGBB)
- * @param {string}   opts.threshold  - integer threshold as a string
- * @param {Function} [opts.spawnFn]   - injectable spawn function; defaults to child_process.spawn.
- *                                      Accepts the same arguments as spawn and must return a
- *                                      ChildProcess-like object with stderr, on('error'), on('exit')
- *                                      and unref(). Pass a fake here in tests to avoid needing Java.
- * @param {Function}  opts.updateJob   - `store.updateJob` from the injected job store.
- * @returns {void} Returns as soon as the child is launched; the job record is updated later by the
- *                 child's 'error' and 'exit' handlers.
- * @throws If `spawnFn` throws synchronously. This is deliberately NOT async: the route calls
- *         runJob inside its try/catch and relies on a synchronous failure turning into a 500
- *         "Error starting job", exactly as it did when the spawn code lived in the route.
- *         (An async function would turn the same failure into an unhandled promise rejection.)
+ * @param {string}   opts.jobId          - UUID for the job
+ * @param {string}   opts.jarPath        - absolute path to videoprocessor.jar
+ * @param {string}   opts.videoPath      - absolute path to the input video file
+ * @param {string}   opts.outputPath     - absolute path where the JAR writes the CSV
+ * @param {string}   [opts.summaryPath]  - absolute path for the summary JSON (mode only)
+ * @param {string}   [opts.annotatedPath] - absolute path for the annotated MP4 (mode only)
+ * @param {string}   [opts.targetColor]  - 6-char hex color (RRGGBB), color mode
+ * @param {string}   [opts.threshold]    - integer threshold as string, color mode
+ * @param {string}   [opts.mode]         - TrackingApp mode id; omit to use VideoSummaryApp
+ * @param {string}   [opts.box]          - "x,y,w,h" bounding box string, click mode
+ * @param {string}   [opts.classes]      - comma-separated COCO class names, objects mode
+ * @param {string}   [opts.confidence]   - float 0–1 as string, objects/animals/cars mode
+ * @param {string}   [opts.line]         - "x1,y1,x2,y2" counting line, cars mode
+ * @param {Function} [opts.spawnFn]      - injectable spawn function; defaults to child_process.spawn
+ * @param {Function}  opts.updateJob     - `store.updateJob` from the injected job store
  */
 export function runJob({
   jobId,
   jarPath,
   videoPath,
   outputPath,
+  summaryPath,
+  annotatedPath,
   targetColor,
   threshold,
+  mode,
+  box,
+  classes,
+  confidence,
+  line,
   spawnFn = nodeSpawn,
   updateJob,
 }) {
+  let args;
+  if (mode) {
+    // TrackingApp with named flags
+    args = [
+      '-cp', jarPath, 'TrackingApp',
+      '--input', videoPath,
+      '--output', outputPath,
+      '--summary', summaryPath,
+      '--mode', mode,
+    ];
+    if (mode === 'color') {
+      args.push('--color', targetColor, '--threshold', threshold);
+    } else if (mode === 'click') {
+      args.push('--box', box);
+    } else if (mode === 'objects') {
+      if (classes) args.push('--classes', classes);
+      if (confidence) args.push('--confidence', confidence);
+    } else if (mode === 'animals') {
+      if (confidence) args.push('--confidence', confidence);
+    } else if (mode === 'cars') {
+      if (confidence) args.push('--confidence', confidence);
+      if (line) args.push('--line', line);
+    }
+    if (annotatedPath) {
+      args.push('--annotated', annotatedPath);
+    }
+  } else {
+    // VideoSummaryApp: positional args (backward compat)
+    args = ['-jar', jarPath, videoPath, outputPath, targetColor, threshold];
+  }
+
   let stderrOutput = '';
   const child = spawnFn(
     'java',
-    ['-jar', jarPath, videoPath, outputPath, targetColor, threshold],
+    args,
     { detached: true, stdio: ['ignore', 'ignore', 'pipe'] }
   );
 
   child.stderr.on('data', (chunk) => { stderrOutput += chunk.toString(); });
 
   child.on('error', async (err) => {
-    // spawn itself failed — Java not on PATH, JAR missing, etc.
-    // Log the raw error; send only a short message to the client.
     console.error(`[job ${jobId}] spawn error:`, err.message);
     await updateJob(jobId, { status: 'error', error: 'Error processing video: could not start the processor' })
       .catch(console.error);
@@ -57,17 +95,23 @@ export function runJob({
 
   child.on('exit', async (code) => {
     try {
-      // A job is done only when the JAR exits 0 AND the CSV was written.
-      // B-E1 makes the exit codes trustworthy, so checking both is correct:
-      // a zero exit with no CSV means the JAR succeeded but the output is missing.
-      let hasCsv = true;
-      await access(outputPath).catch(() => { hasCsv = false; });
+      let outputExists = true;
+      await access(outputPath).catch(() => { outputExists = false; });
 
-      if (code === 0 && hasCsv) {
-        await updateJob(jobId, { status: 'done', result: `/results/${jobId}.csv` });
+      if (code === 0 && outputExists) {
+        let result;
+        if (mode) {
+          let annotated = null;
+          if (annotatedPath) {
+            const annotatedExists = await access(annotatedPath).then(() => true).catch(() => false);
+            if (annotatedExists) annotated = `/results/${jobId}.annotated.mp4`;
+          }
+          result = { tracks: `/results/${jobId}.tracks.csv`, summary: `/results/${jobId}.summary.json`, annotated };
+        } else {
+          result = `/results/${jobId}.csv`;
+        }
+        await updateJob(jobId, { status: 'done', result });
       } else {
-        // Log the full stderr (may contain Java stack traces and file paths) but
-        // never send it to the client; just include the exit code for diagnosis.
         if (stderrOutput.trim()) {
           console.error(`[job ${jobId}] stderr:`, stderrOutput.trim());
         }
@@ -81,6 +125,5 @@ export function runJob({
     }
   });
 
-  // Detach so the child outlives the Node process if it restarts.
   child.unref();
 }

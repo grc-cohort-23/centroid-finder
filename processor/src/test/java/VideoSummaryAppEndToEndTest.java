@@ -41,6 +41,15 @@ public class VideoSummaryAppEndToEndTest {
     private static final Pattern CSV_ROW = Pattern.compile("^\\d+\\.\\d{2},-?\\d+,-?\\d+$");
 
     /**
+     * Locates the expected-output fixture that sits next to the fixture video.
+     *
+     * @return the path of processor/sampleInput/ball.expected.csv
+     */
+    private static Path expectedCsvPath() {
+        return Path.of(FfmpegVideoFrameGrabberTest.fixtureVideoPath()).resolveSibling("ball.expected.csv");
+    }
+
+    /**
      * Runs VideoSummaryApp on the fixture video and returns the lines of the CSV it wrote.
      *
      * @param tempDir a temporary directory to write the CSV into, so tests never leave files behind
@@ -75,16 +84,24 @@ public class VideoSummaryAppEndToEndTest {
         }
     }
 
-    // The red square's centroid is found at its known position in every sampled frame
+    // The red square's centroid is found at its known position in every sampled frame. The rows
+    // come from processor/sampleInput/ball.expected.csv, the same file the frontend's JS port is
+    // compared against, so the two pipelines are held to one answer.
     @Test
     void fixtureVideo_findsKnownCentroids(@TempDir Path tempDir) throws IOException {
         List<String> rows = runOnFixture(tempDir, RED, THRESHOLD);
 
+        assertEquals(Files.readAllLines(expectedCsvPath()), rows);
+    }
+
+    // The expected rows are the ones worked out in the class comment, so a wrong fixture is caught
+    @Test
+    void expectedCsvFixture_matchesTheKnownSquarePath() throws IOException {
         assertEquals(List.of(
                 "0.00,29,59",
                 "0.50,49,59",
                 "1.00,69,59",
-                "1.50,89,59"), rows);
+                "1.50,89,59"), Files.readAllLines(expectedCsvPath()));
     }
 
     // A color that appears nowhere in the video gives -1,-1 for every sampled frame

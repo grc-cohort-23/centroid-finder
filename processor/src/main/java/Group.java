@@ -13,8 +13,51 @@
  * Groups are naturally comparable. The comparison is done first by the group's size,
  * then by the x coordinate of the centroid, and finally by the y coordinate.
  * In a method that returns groups, they should be sorted in this natural order.
+ *
+ * A group may also carry the bounding box of its pixels (the smallest rectangle that holds
+ * them all), which the tracks CSV needs. The box is extra information: two groups with the same
+ * size and centroid are equal whether or not they have a box, so code and tests that only
+ * care about size and centroid keep working.
+ *
+ * @param size the number of pixels in the group
+ * @param centroid the average pixel position, using integer division
+ * @param box the bounding box of the group's pixels, or null when the finder did not compute one
  */
-public record Group(int size, Coordinate centroid) implements Comparable<Group> {
+public record Group(int size, Coordinate centroid, Box box) implements Comparable<Group> {
+
+    /**
+     * Makes a group with no bounding box.
+     *
+     * @param size the number of pixels in the group
+     * @param centroid the average pixel position, using integer division
+     */
+    public Group(int size, Coordinate centroid) {
+        this(size, centroid, null);
+    }
+
+    /**
+     * Two groups are equal when their size and centroid are equal. The bounding box is not
+     * compared (see the class comment).
+     *
+     * @param other the object to compare with
+     * @return true when other is a Group with the same size and centroid
+     */
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Group group
+                && size == group.size
+                && centroid.equals(group.centroid);
+    }
+
+    /**
+     * A hash code that matches {@link #equals(Object)}: it uses the size and centroid only.
+     *
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return 31 * Integer.hashCode(size) + centroid.hashCode();
+    }
 
     /**
      * Compares this group with the specified group for order.

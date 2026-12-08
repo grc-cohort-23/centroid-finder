@@ -21,6 +21,14 @@
       <version>1.5.14</version>
     </dependency>
 
+    <!-- ONNX Runtime (MIT): runs the RF-DETR object detector for the objects mode. It ships its own
+         native libraries, separate from JavaCV's. Pinned to one version on purpose. -->
+    <dependency>
+      <groupId>com.microsoft.onnxruntime</groupId>
+      <artifactId>onnxruntime</artifactId>
+      <version>1.32.0</version>
+    </dependency>
+
     <!-- JUnit Jupiter -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>

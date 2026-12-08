@@ -99,6 +99,11 @@ public class DfsBinaryGroupFinder implements BinaryGroupFinder {
         // largest int (about 2.1 billion), e.g. one large group on a 4K frame.
         long sumX = 0;
         long sumY = 0;
+        // The edges of the group, for its bounding box.
+        int minRow = startRow;
+        int maxRow = startRow;
+        int minColumn = startCol;
+        int maxColumn = startCol;
 
         int [][] directions = {
             {-1, 0}, //Up
@@ -123,6 +128,10 @@ public class DfsBinaryGroupFinder implements BinaryGroupFinder {
             size++;
             sumX += column;
             sumY += row;
+            minRow = Math.min(minRow, row);
+            maxRow = Math.max(maxRow, row);
+            minColumn = Math.min(minColumn, column);
+            maxColumn = Math.max(maxColumn, column);
 
             for (int[] dir : directions) {
                 int nextRow = row + dir[0];
@@ -137,6 +146,7 @@ public class DfsBinaryGroupFinder implements BinaryGroupFinder {
     Coordinate centroid = new Coordinate(
         (int)(sumX/size) , (int)(sumY/size)
     );
-    return new Group(size, centroid);
+    Box box = new Box(minColumn, minRow, maxColumn - minColumn + 1, maxRow - minRow + 1);
+    return new Group(size, centroid, box);
     }
 }

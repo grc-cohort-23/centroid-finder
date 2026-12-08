@@ -18,6 +18,8 @@ import { createProcessRouter } from './routes/process.js';
 import uploadRouter from './routes/upload.js';
 import { createJobsRouter } from './routes/jobs.js';
 import { createMetadataRouter } from './routes/metadata.js';
+import { createModesRouter } from './routes/modes.js';
+import { createFinishedJobsRouter } from './routes/finishedJobs.js';
 
 /**
  * @param {{ store?: object }} [opts]
@@ -29,6 +31,12 @@ export function createApp({ store } = {}) {
 
   app.use(express.json());
   app.use('/videos', express.static(config.videosDir));
+  // Return 404 JSON for a /videos/<name> path that the static handler did not serve.
+  // Without this, the SPA fallback below catches unknown video paths and returns HTML,
+  // which confuses <video> elements and fetch() callers expecting JSON errors.
+  // Only paths with a file name are caught: the app's own page lives at /videos (the Video
+  // Chooser), so /videos and /videos/ must still fall through to the SPA fallback.
+  app.use('/videos/:filename', (req, res) => res.status(404).json({ error: 'Video not found' }));
   app.use('/results', express.static(config.resultsDir));
 
   // Give every browser an anonymous `sid` cookie so jobs can be kept per session.
@@ -40,6 +48,8 @@ export function createApp({ store } = {}) {
   app.use(uploadRouter);
   app.use(createJobsRouter(jobStore));
   app.use(createMetadataRouter());
+  app.use(createModesRouter());
+  app.use(createFinishedJobsRouter(jobStore));
 
   // Serve the pre-built React frontend when frontend-dist/ exists (Docker deployment).
   // Paths not matched above fall through to index.html so React Router handles them.

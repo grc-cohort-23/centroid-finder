@@ -116,6 +116,7 @@ test('GET /api/jobs returns jobs with a filename field, not video', async () => 
   assert.equal(job.video, undefined, 'video field must not be present');
 });
 
+
 test('GET /api/jobs ignores old jobs saved without a sessionId', async () => {
   const store = createFileJobStore({ jobsDir });
   const app = createApp({ store });
