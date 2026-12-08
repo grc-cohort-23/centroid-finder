@@ -52,8 +52,7 @@ export function createApp({ store } = {}) {
   app.use(createFinishedJobsRouter(jobStore));
 
   // Serve the pre-built React frontend when frontend-dist/ exists (Docker deployment).
-  // All routes not matched by the API above fall through to index.html so the
-  // React Router can handle client-side navigation.
+  // Paths not matched above fall through to index.html so React Router handles them.
   if (existsSync(config.frontendDist)) {
     app.use(express.static(config.frontendDist));
     // Express 5 needs a named wildcard: a bare '*' throws at startup.

@@ -54,3 +54,6 @@ test.csv
 
 # Model weights are downloaded by processor/scripts/download-models.sh, never committed
 processor/models/
+
+# Pre-built React app copied in for the Docker image (see Dockerfile)
+frontend-dist/
