@@ -45,6 +45,13 @@ COPY frontend-dist/ frontend-dist/
 # survives container restarts.
 RUN mkdir -p videos results jobs
 
+# Run as uid 1000, the user Hugging Face Spaces uses for Docker containers, so
+# the server can write uploads, results and job files into the data folders.
+# The check keeps the build working if the base image already has uid 1000.
+RUN (id -u 1000 >/dev/null 2>&1 || useradd --uid 1000 --create-home app) \
+ && chown -R 1000:1000 videos results jobs
+USER 1000
+
 EXPOSE 3000
 
 # NODE_ENV=production marks the session cookie Secure (requires HTTPS).

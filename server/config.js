@@ -8,6 +8,7 @@
  * @property {string}        resultsDir - Absolute path to the CSV output directory
  * @property {string}        jobsDir   - Absolute path to the per-job JSON state directory
  * @property {string}        jarPath   - Absolute path to the processor JAR
+ * @property {string}        frontendDist - Absolute path to the built React app (Docker only)
  */
 import dotenv from 'dotenv';
 import path from 'path';
@@ -26,7 +27,7 @@ export const config = {
   resultsDir: fromRoot(process.env.RESULTS_DIR || 'results'),
   jobsDir: fromRoot(process.env.JOBS_DIR || 'jobs'),
   jarPath: fromRoot(process.env.JAR_PATH || 'processor/target/videoprocessor.jar'),
-  // Pre-built React frontend to serve in Docker. Leave absent in development.
+  // Pre-built React app, copied in by the Dockerfile. Served only when this folder exists.
   frontendDist: fromRoot(process.env.FRONTEND_DIST || 'frontend-dist'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 200,
   maxConcurrentJobs: Number(process.env.MAX_CONCURRENT_JOBS) || 2,
